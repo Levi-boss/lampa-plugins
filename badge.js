@@ -1,5 +1,5 @@
 /**
- * badge v1.0.0 — Ukrainian availability badge for Lampa
+ * badge v1.0.1 — Ukrainian availability badge for Lampa
  *
  * On a movie/TV card shows where it is legally available in Ukraine
  * (and optionally Portugal) according to TMDB watch providers
@@ -16,7 +16,7 @@
   if (window.plugin_uk_badge_ready) return;
   window.plugin_uk_badge_ready = true;
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var CACHE_KEY = 'uk_badge_cache_v1';
   var CACHE_MAX = 300;
   var TTL = 7 * 24 * 60 * 60 * 1000;
@@ -131,6 +131,8 @@
       TYPE_ORDER.forEach(function (type) {
         (country[type] || []).forEach(function (p) {
           var name = String(p.provider_name || '').trim();
+          // "Apple TV Amazon Channel" next to "Apple TV" is the same service.
+          name = name.replace(/ Amazon Channel$/i, '');
           if (!name || seen[name]) return;
           seen[name] = true;
           var label = TYPE_LABELS[type];
