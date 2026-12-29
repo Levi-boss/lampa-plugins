@@ -1,5 +1,5 @@
 /**
- * backup v1.1.0 — UK Backup: Lampa settings backup to your own VPS
+ * backup v1.2.0 — UK Backup: Lampa settings backup to your own VPS
  *
  * Button 1: collect localStorage (plugins, favorites, history,
  * settings, timecodes) and POST it to <diag server>/backup.
@@ -15,7 +15,7 @@
   if (window.plugin_uk_backup_ready) return;
   window.plugin_uk_backup_ready = true;
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var SKIP = /(account|session|token|password|passwd|secret|auth|uk_diag_token|(_|^)(key|uid|pin)$)/i;
 
   function setting(name, fallback) {
@@ -121,6 +121,46 @@
     });
   }
 
+  function applyStorage(storage) {
+    var count = 0;
+    Object.keys(storage || {}).forEach(function (key) {
+      if (SKIP.test(key)) return;
+      try { localStorage.setItem(key, storage[key]); count++; } catch (e) {}
+    });
+    return count;
+  }
+
+  // Pair a new device with a one-time code from the Telegram bot (/pair).
+  function pair() {
+    var code = String(setting('uk_backup_pair_code', '') || '').replace(/\D/g, '');
+    if (!code) { notify('UK Backup: впиши код з Telegram-бота (/pair)'); return; }
+    var base = 'http://' + window.location.hostname + ':8787';
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', base + '/pair/redeem', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.timeout = 30000;
+      xhr.onload = function () {
+        var data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (e) {}
+        if (xhr.status < 200 || xhr.status >= 300 || !data || !data.ok) {
+          notify('UK Backup: код не підійшов або прострочений');
+          return;
+        }
+        try { Lampa.Storage.set('uk_diag_endpoint', base + '/log'); } catch (e) {}
+        try { Lampa.Storage.set('uk_diag_token', data.token); } catch (e) {}
+        var count = data.backup ? applyStorage(data.backup.storage) : 0;
+        diagLog('paired, restored keys=' + count);
+        notify('UK Backup: пристрій підключено, відновлено ' + count + ' ключів. Перезапусти Lampa');
+      };
+      xhr.onerror = function () { notify('UK Backup: сервер недоступний'); };
+      xhr.ontimeout = function () { notify('UK Backup: таймаут'); };
+      xhr.send(JSON.stringify({ code: code }));
+    } catch (e) {
+      notify('UK Backup: помилка підключення');
+    }
+  }
+
   function addSettings() {
     try {
       if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
@@ -128,6 +168,17 @@
         component: 'uk_backup',
         name: 'UK Backup',
         icon: '<svg height="36" viewBox="0 0 24 24" width="36" xmlns="http://www.w3.org/2000/svg"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>'
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_backup',
+        param: { name: 'uk_backup_pair_code', type: 'input', values: '', placeholder: '6 цифр з бота', default: '' },
+        field: { name: 'Код підключення пристрою', description: 'У Telegram-боті: /pair — код діє 10 хвилин' }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_backup',
+        param: { name: 'uk_backup_pair', type: 'button' },
+        field: { name: 'Підключити цей пристрій', description: 'Підтягне налаштування з сервера за кодом вище' },
+        onChange: function () { pair(); }
       });
       Lampa.SettingsApi.addParam({
         component: 'uk_backup',
@@ -144,7 +195,7 @@
     } catch (e) { /* older Lampa */ }
   }
 
-  window.UkBackup = { version: VERSION, backup: backup, restore: restore, collect: collect };
+  window.UkBackup = { version: VERSION, backup: backup, restore: restore, collect: collect, pair: pair };
 
   // One-link setup for a new device (e.g. Windows):
   //   http://<lampac-host>:9118/#uk-restore=TOKEN
