@@ -1,5 +1,5 @@
 /**
- * backup v1.0.0 — UK Backup: Lampa settings backup to your own VPS
+ * backup v1.0.1 — UK Backup: Lampa settings backup to your own VPS
  *
  * Button 1: collect localStorage (plugins, favorites, history,
  * settings, timecodes) and POST it to <diag server>/backup.
@@ -15,8 +15,8 @@
   if (window.plugin_uk_backup_ready) return;
   window.plugin_uk_backup_ready = true;
 
-  var VERSION = '1.0.0';
-  var SKIP = /(account|session|token|password|passwd|secret|auth|uk_diag_token)/i;
+  var VERSION = '1.0.1';
+  var SKIP = /(account|session|token|password|passwd|secret|auth|uk_diag_token|(_|^)(key|uid|pin)$)/i;
 
   function setting(name, fallback) {
     try {
