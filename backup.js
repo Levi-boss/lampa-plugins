@@ -1,5 +1,5 @@
 /**
- * backup v1.0.1 — UK Backup: Lampa settings backup to your own VPS
+ * backup v1.1.0 — UK Backup: Lampa settings backup to your own VPS
  *
  * Button 1: collect localStorage (plugins, favorites, history,
  * settings, timecodes) and POST it to <diag server>/backup.
@@ -15,7 +15,7 @@
   if (window.plugin_uk_backup_ready) return;
   window.plugin_uk_backup_ready = true;
 
-  var VERSION = '1.0.1';
+  var VERSION = '1.1.0';
   var SKIP = /(account|session|token|password|passwd|secret|auth|uk_diag_token|(_|^)(key|uid|pin)$)/i;
 
   function setting(name, fallback) {
@@ -146,10 +146,34 @@
 
   window.UkBackup = { version: VERSION, backup: backup, restore: restore, collect: collect };
 
+  // One-link setup for a new device (e.g. Windows):
+  //   http://<lampac-host>:9118/#uk-restore=TOKEN
+  // Sets the diag endpoint/token, pulls the latest backup and
+  // removes the token from the address bar. No typing passwords.
+  function autoRestoreFromLink() {
+    try {
+      var m = String(window.location.hash || '').match(/uk-restore=([^&]+)/);
+      if (!m) return false;
+      var token = decodeURIComponent(m[1]);
+      var endpoint = 'http://' + window.location.hostname + ':8787/log';
+      try { Lampa.Storage.set('uk_diag_endpoint', endpoint); } catch (e) {}
+      try { Lampa.Storage.set('uk_diag_token', token); } catch (e) {}
+      try {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (e) {}
+      notify('UK Backup: підтягую налаштування з сервера…');
+      setTimeout(restore, 800);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function start() {
     if (!window.Lampa) return;
     addSettings();
     diagLog('started v' + VERSION);
+    autoRestoreFromLink();
   }
 
   if (window.appready) {
