@@ -1,5 +1,5 @@
 /**
- * uk-fallback v2.0.0 — Lampa plugin
+ * uk-fallback v2.0.1 — Lampa plugin
  *
  * When Ukrainian is selected and a TMDB card has no overview,
  * fetch TMDB translations and fill overview (and optionally
@@ -19,7 +19,7 @@
   if (window.plugin_uk_fallback_overview_ready) return;
   window.plugin_uk_fallback_overview_ready = true;
 
-  var VERSION = '2.0.0';
+  var VERSION = '2.0.1';
   var CACHE_KEY = 'uk_fallback_cache_v2';
   var TTL_OK = 30 * 24 * 60 * 60 * 1000;
   var TTL_NONE = 3 * 24 * 60 * 60 * 1000;
@@ -43,8 +43,19 @@
 
   function debug() {
     if (setting('uk_fallback_debug', false)) {
-      var args = ['[uk-fallback]'].concat(Array.prototype.slice.call(arguments));
-      if (window.console && console.log) console.log.apply(console, args);
+      var parts = Array.prototype.slice.call(arguments);
+      if (window.console && console.log) {
+        console.log.apply(console, ['[uk-fallback]'].concat(parts));
+      }
+      // Mirror into UK Diag (if installed) so debug lines can be sent
+      // from a TV without a console. Only while debug is enabled.
+      try {
+        if (window.UkDiag && UkDiag.log) {
+          UkDiag.log('uk-fallback', parts.map(function (a) {
+            return (a instanceof Error) ? a.message : String(a);
+          }).join(' '));
+        }
+      } catch (e) {}
     }
   }
 
