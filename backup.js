@@ -1,5 +1,5 @@
 /**
- * backup v1.2.0 — UK Backup: Lampa settings backup to your own VPS
+ * backup v1.2.1 — UK Backup: Lampa settings backup to your own VPS
  *
  * Button 1: collect localStorage (plugins, favorites, history,
  * settings, timecodes) and POST it to <diag server>/backup.
@@ -15,7 +15,7 @@
   if (window.plugin_uk_backup_ready) return;
   window.plugin_uk_backup_ready = true;
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
   var SKIP = /(account|session|token|password|passwd|secret|auth|uk_diag_token|(_|^)(key|uid|pin)$)/i;
 
   function setting(name, fallback) {
@@ -155,7 +155,7 @@
       };
       xhr.onerror = function () { notify('UK Backup: сервер недоступний'); };
       xhr.ontimeout = function () { notify('UK Backup: таймаут'); };
-      xhr.send(JSON.stringify({ code: code }));
+      xhr.send(JSON.stringify({ code: code, device: { ua: navigator.userAgent, name: (Lampa.Storage.field && Lampa.Storage.field('device_name')) || '' } }));
     } catch (e) {
       notify('UK Backup: помилка підключення');
     }
