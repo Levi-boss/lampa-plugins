@@ -1,5 +1,5 @@
 /**
- * control v1.0.0 — UK Control: plugin audit for Lampa
+ * control v1.0.1 — UK Control: plugin audit for Lampa
  *
  * Inventories installed/loaded plugins and flags the things that bite
  * on a TV: plain-http plugin URLs (code can be swapped in transit),
@@ -16,7 +16,7 @@
   if (window.plugin_uk_control_ready) return;
   window.plugin_uk_control_ready = true;
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
 
   function setting(name, fallback) {
     try {
@@ -46,6 +46,12 @@
     return { scheme: m[1].toLowerCase(), host: m[2].toLowerCase(), path: m[3] || '/' };
   }
 
+  function cleanUrl(url) {
+    // Lampac appends ?email=...&origin=... to plugin URLs: strip the
+    // query for identity/dedupe and never report it (it carries email).
+    return String(url || '').split(/[?#]/)[0];
+  }
+
   function fileName(url) {
     var p = parseUrl(url);
     if (!p) return String(url || '');
@@ -63,7 +69,7 @@
       if (Array.isArray(raw)) {
         raw.forEach(function (p) {
           if (!p) return;
-          var url = String(p.url || p.link || '');
+          var url = cleanUrl(p.url || p.link || '');
           if (!url) return;
           out.push({
             url: url,
@@ -88,7 +94,7 @@
       var entries = (window.performance && performance.getEntriesByType)
         ? performance.getEntriesByType('resource') : [];
       entries.forEach(function (e) {
-        var url = String(e.name || '');
+        var url = cleanUrl(e.name || '');
         if (!/\.js($|\?)/i.test(url)) return;
         var p = parseUrl(url);
         if (!p) return;
@@ -147,14 +153,16 @@
       if (p.host) hostCounts[p.host] = (hostCounts[p.host] || 0) + 1;
       p.errors = errors[p.file] || errors[p.file + '.js'] || 0;
       p.flags = [];
-      if (p.scheme === 'http') p.flags.push('http');
+      var ownHost = window.location && p.host === String(location.hostname).toLowerCase();
+      if (p.scheme === 'http' && ownHost) p.flags.push('own-server');
+      else if (p.scheme === 'http') p.flags.push('http');
       if (p.status === 0) p.flags.push('disabled');
       if (p.errors > 0) p.flags.push('errors:' + p.errors);
       if (/\.github\.io$/.test(p.host)) p.flags.push('github-pages');
     });
 
     var duplicates = Object.keys(urlCounts).filter(function (u) { return urlCounts[u] > 1; });
-    var http = plugins.filter(function (p) { return p.scheme === 'http'; });
+    var http = plugins.filter(function (p) { return p.flags.indexOf('http') !== -1; });
     var disabled = plugins.filter(function (p) { return p.status === 0; });
     var withErrors = plugins.filter(function (p) { return p.errors > 0; });
     var topHosts = Object.keys(hostCounts)
