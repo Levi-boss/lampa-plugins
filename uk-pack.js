@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.4.0 — всі UK-плагіни в одному файлі
+ * uk-pack v1.4.1 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.4.1';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -1775,7 +1775,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
 
   function insert(text) {
     if (!text) return;
-    var anchors = ['.uk-badge', '.full-descr__text', '.full-start-new__descr', '.full-start__descr'];
+    var anchors = ['.uk-badge', '.full-descr__text', '.full-start-new__descr', '.full-start__descr', '.full-descr', '.full-start-new__details', '.full-start__details', '.full-start-new', '.full-start'];
     for (var i = 0; i < anchors.length; i++) {
       var el = document.querySelector(anchors[i]);
       if (el && el.parentNode) {
@@ -1981,7 +1981,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_trailer')) {
 
   function insert(videos) {
     if (!videos || !videos.length) return;
-    var anchors = ['.uk-rating', '.uk-badge', '.full-descr__text', '.full-start-new__descr', '.full-start__descr'];
+    var anchors = ['.uk-rating', '.uk-badge', '.full-descr__text', '.full-start-new__descr', '.full-start__descr', '.full-descr', '.full-start-new__details', '.full-start__details', '.full-start-new', '.full-start'];
     for (var i = 0; i < anchors.length; i++) {
       var el = document.querySelector(anchors[i]);
       if (el && el.parentNode) {
