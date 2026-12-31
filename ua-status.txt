@@ -1,11 +1,11 @@
 UA IPTV status
-Updated: 2026-12-31T18:20:34Z
-Working channels: 52
-Full channels (incl. geo-blocked / unstable): 134
-Streams checked: 237
-Streams working: 73
-EPG mapped channels: 33 / 52
-EPG programmes: 3568
+Updated: 2026-12-31T20:21:14Z
+Working channels: 43
+Full channels (incl. geo-blocked / unstable): 82
+Streams checked: 245
+Streams working: 61
+EPG mapped channels: 28 / 43
+EPG programmes: 3251
 
 Sources:
 - iptv-org-ua: 153 entries
@@ -19,6 +19,7 @@ Sources:
 - nexonic-ua: 29 entries
 - jpt-ukraine: 37 entries
 - official-static: 14 entries
+- extra-ua: 13 entries
 
 Playlist: https://levi-boss.github.io/lampa-plugins/ua.m3u
 Full playlist: https://levi-boss.github.io/lampa-plugins/ua-full.m3u
