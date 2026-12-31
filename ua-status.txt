@@ -1,11 +1,11 @@
 UA IPTV status
-Updated: 2026-12-31T18:16:04Z
-Working channels: 46
+Updated: 2026-12-31T18:20:34Z
+Working channels: 52
 Full channels (incl. geo-blocked / unstable): 134
 Streams checked: 237
-Streams working: 65
-EPG mapped channels: 31 / 46
-EPG programmes: 3680
+Streams working: 73
+EPG mapped channels: 33 / 52
+EPG programmes: 3568
 
 Sources:
 - iptv-org-ua: 153 entries

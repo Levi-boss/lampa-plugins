@@ -1,6 +1,6 @@
 #EXTM3U url-tvg="https://levi-boss.github.io/lampa-plugins/epg.xml.gz" x-tvg-url="https://levi-boss.github.io/lampa-plugins/epg.xml.gz"
 # Ukrainian IPTV — working + geo-blocked/unstable
-# Updated: 2026-12-31T18:15:57Z
+# Updated: 2026-12-31T18:20:28Z
 #EXTINF:-1 tvg-id="TUSO.ua" tvg-name="Тюсо" tvg-logo="https://i.imgur.com/kb4B9wN.png" group-title="Інші" user-agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:97.0) Gecko/20100101 Firefox/97.0",Тюсо
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:97.0) Gecko/20100101 Firefox/97.0
 https://tuso.cdn-01.cosmonova.net.ua/hls/tuso_ua.m3u8
@@ -51,9 +51,9 @@ http://api.tv.ipnet.ua/api/v1/manifest/1311963170.m3u8?codec=mpeg4
 #EXTINF:-1 tvg-id="IRT.ua" tvg-name="IRT" tvg-logo="https://i.imgur.com/tDTUIRm.png" group-title="Загальні",IRT
 https://stream.irt.ua/memfs/8fac7cbb-3356-4a03-bb77-4439b727ebd2.m3u8
 #EXTINF:-1 tvg-id="ITV.ua" tvg-name="ITV" tvg-logo="https://i.imgur.com/NZdT9yJ.png" group-title="Загальні",ITV
-https://cdn10.live-tv.cloud/itvrv/abr-lq/playlist.m3u8
-#EXTINF:-1 tvg-id="ITV.ua" tvg-name="ITV" tvg-logo="https://i.imgur.com/NZdT9yJ.png" group-title="Загальні",ITV (резерв)
 http://cdn10.live-tv.od.ua:8081/itvrv/abr/playlist.m3u8
+#EXTINF:-1 tvg-id="ITV.ua" tvg-name="ITV" tvg-logo="https://i.imgur.com/NZdT9yJ.png" group-title="Загальні",ITV (резерв)
+https://cdn10.live-tv.cloud/itvrv/abr-lq/playlist.m3u8
 #EXTINF:-1 tvg-id="InterPlus.ua" tvg-name="Inter+" tvg-logo="https://i.imgur.com/Y392Hh4.png" group-title="Загальні",Inter+
 https://cdn15.live-tv.cloud/ua_infinitas_tv/inter-abr/playlist.m3u8
 #EXTINF:-1 tvg-id="InterPlus.ua" tvg-name="Inter+" tvg-logo="https://i.imgur.com/Y392Hh4.png" group-title="Загальні",Inter+ (резерв)
@@ -242,11 +242,11 @@ https://stream.uagit.tv/gittv.m3u8
 #EXTINF:-1 tvg-id="DonbassOnline.ua" tvg-name="Донбас Online" tvg-logo="https://i.imgur.com/8h3kOI1.png" group-title="Новини",Донбас Online
 http://176.110.1.30:1935/live/donbasonline/playlist.m3u8
 #EXTINF:-1 tvg-id="EspresoTV.ua" tvg-name="Еспресо" tvg-logo="https://i.imgur.com/xNatV8K.png" group-title="Новини",Еспресо
-https://api-tv.ipnet.ua/api/v1/manifest/2118742594.m3u8
-#EXTINF:-1 tvg-id="EspresoTV.ua" tvg-name="Еспресо" tvg-logo="https://i.imgur.com/xNatV8K.png" group-title="Новини",Еспресо (резерв)
 https://dash2.antik.sk/live/test_espresso/playlist.m3u8
 #EXTINF:-1 tvg-id="EspresoTV.ua" tvg-name="Еспресо" tvg-logo="https://i.imgur.com/xNatV8K.png" group-title="Новини",Еспресо (резерв)
 https://dash4.antik.sk/live/test_espresso/playlist.m3u8
+#EXTINF:-1 tvg-id="EspresoTV.ua" tvg-name="Еспресо" tvg-logo="https://i.imgur.com/xNatV8K.png" group-title="Новини",Еспресо (резерв)
+https://api-tv.ipnet.ua/api/v1/manifest/2118742594.m3u8
 #EXTINF:-1 tvg-id="Kyiv.ua" tvg-name="Киев ТВ" tvg-logo="https://i.imgur.com/TVuCY4N.png" group-title="Новини",Киев ТВ
 https://api-tv.ipnet.ua/api/v1/manifest/1293296300.m3u8
 #EXTINF:-1 tvg-id="Kyiv.ua" tvg-name="Киев ТВ" tvg-logo="https://i.imgur.com/TVuCY4N.png" group-title="Новини",Киев ТВ (резерв)
