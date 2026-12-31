@@ -1,0 +1,1671 @@
+/**
+ * uk-pack v1.1.0 — всі UK-плагіни в одному файлі
+ *
+ * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
+ * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
+ * (пункт також є в головному меню). Зміна галочки діє після
+ * перезапуску Lampa. Налаштування самих модулів лишаються
+ * у своїх розділах, як раніше.
+ */
+(function () {
+  'use strict';
+  if (window.plugin_uk_pack_ready) return;
+  window.plugin_uk_pack_ready = true;
+
+  var VERSION = '1.1.0';
+  var MODULES = [
+    { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
+    { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
+    { key: 'control', setting: 'uk_pack_control', label: 'UK Control — аудит плагінів' },
+    { key: 'badge', setting: 'uk_pack_badge', label: 'UK Badge — доступність UA/PT' },
+    { key: 'backup', setting: 'uk_pack_backup', label: 'UK Backup — бекап і парування' },
+    { key: 'continue', setting: 'uk_pack_continue', label: 'UK Continue — продовжити перегляд' },
+  ];
+
+  function enabled(setting) {
+    try {
+      var v = Lampa.Storage.field(setting);
+      if (v === undefined || v === null || v === '') v = Lampa.Storage.get(setting, true);
+      return v !== false && v !== 'false' && v !== 0;
+    } catch (e) { return true; }
+  }
+
+  function addSettings() {
+    if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+    Lampa.SettingsApi.addComponent({
+      component: 'uk_pack',
+      name: 'UK Pack',
+      icon: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
+    });
+    MODULES.forEach(function (m) {
+      Lampa.SettingsApi.addParam({
+        component: 'uk_pack',
+        param: { name: m.setting, type: 'trigger', default: true },
+        field: {
+          name: m.label,
+          description: 'Діє після перезапуску Lampa'
+        }
+      });
+    });
+  }
+
+  function addMenu() {
+    if (!Lampa.Menu || !Lampa.Menu.addButton) return;
+    Lampa.Menu.addButton(
+      '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+      'UK Pack',
+      function () {
+        try {
+          if (Lampa.Settings && Lampa.Settings.open) Lampa.Settings.open('uk_pack');
+          else if (Lampa.Activity) Lampa.Activity.push({ title: 'UK Pack', component: 'settings', page: 1 });
+        } catch (e) {
+          if (Lampa.Noty) Lampa.Noty.show('UK Pack: відкрий Налаштування → UK Pack');
+        }
+      }
+    );
+  }
+
+  function init() {
+    addSettings();
+    addMenu();
+    try {
+      if (window.UkDiag && UkDiag.log) UkDiag.log('uk-pack', 'started ' + VERSION);
+    } catch (e) {}
+  }
+
+  window.UkPack = { version: VERSION, modules: MODULES, enabled: enabled };
+
+  if (window.appready) init();
+  else if (Lampa.Listener) {
+    Lampa.Listener.follow('app', function (e) {
+      if (e.type === 'ready') init();
+    });
+  }
+})();
+
+
+/* ===== модуль UK Diag — лог помилок ===== */
+if (window.UkPack && window.UkPack.enabled('uk_pack_diag')) {
+/**
+ * diag v1.0.0 — Lampa diagnostics plugin
+ *
+ * Collects JS errors locally (ring buffer in Lampa.Storage) so they can be
+ * inspected on devices without a console (TV). Nothing is sent anywhere
+ * automatically: sending happens only from the settings button, to the
+ * endpoint the user configured, with the user's token.
+ *
+ * Other plugins can log via window.UkDiag.log('tag', 'message').
+ */
+(function () {
+  'use strict';
+
+  if (window.plugin_uk_diag_ready) return;
+  window.plugin_uk_diag_ready = true;
+
+  var VERSION = '1.0.0';
+  var STORE_KEY = 'uk_diag_log_v1';
+  var MAX_ENTRIES = 200;
+  var MAX_MSG = 500;
+  var MAX_STACK = 1500;
+
+  function setting(name, fallback) {
+    try {
+      var v = Lampa.Storage.field(name);
+      if (v === undefined || v === null || v === '') v = Lampa.Storage.get(name, fallback);
+      return (v === undefined || v === null) ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function load() {
+    try {
+      var raw = Lampa.Storage.get(STORE_KEY, []);
+      if (typeof raw === 'string') raw = JSON.parse(raw || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function save(entries) {
+    try { Lampa.Storage.set(STORE_KEY, entries.slice(-MAX_ENTRIES)); } catch (e) {}
+  }
+
+  function deviceInfo() {
+    var info = {
+      ua: String((window.navigator && navigator.userAgent) || '').slice(0, 300),
+      href: redact(window.location && location.href).slice(0, 300),
+      lang: String(setting('language', '')),
+      tmdb_lang: String(setting('tmdb_lang', ''))
+    };
+    try {
+      if (window.Lampa && Lampa.Manifest) info.lampa_version = String(Lampa.Manifest.app_version || Lampa.Manifest.version || '');
+      if (window.Lampa && Lampa.Platform) info.platform = String(Lampa.Platform.screen && Lampa.Platform.screen() || '');
+    } catch (e) {}
+    return info;
+  }
+
+  // Strip query and hash from URLs: they may carry email or tokens.
+  function redact(v) {
+    return String(v || '').replace(/(https?:\/\/[^\s?#"']+)[?#][^\s"']*/g, '$1');
+  }
+
+  function add(type, message, stack) {
+    try {
+      var entries = load();
+      var msg = redact(message).slice(0, MAX_MSG);
+      var now = Date.now();
+      var last = entries[entries.length - 1];
+      // Collapse repeats of the same error within 10 seconds.
+      if (last && last.type === type && last.msg === msg && now - last.ts < 10000) {
+        last.count = (last.count || 1) + 1;
+        last.ts = now;
+      } else {
+        entries.push({
+          ts: now,
+          type: type,
+          msg: msg,
+          stack: stack ? redact(stack).slice(0, MAX_STACK) : '',
+          count: 1
+        });
+      }
+      save(entries);
+    } catch (e) { /* diagnostics must never break the app */ }
+  }
+
+  function fmtArgs(args) {
+    var parts = [];
+    for (var i = 0; i < args.length; i++) {
+      var a = args[i];
+      if (a instanceof Error) parts.push(a.message);
+      else if (typeof a === 'object') {
+        try { parts.push(JSON.stringify(a).slice(0, 300)); } catch (e) { parts.push('[object]'); }
+      } else parts.push(String(a));
+    }
+    return parts.join(' ');
+  }
+
+  function installHooks() {
+    var prevOnError = window.onerror;
+    window.onerror = function (message, source, lineno, colno, error) {
+      add('error', message + ' @ ' + String(source || '').slice(-120) + ':' + lineno + ':' + colno,
+          error && error.stack);
+      if (typeof prevOnError === 'function') return prevOnError.apply(this, arguments);
+      return false;
+    };
+
+    if (window.addEventListener) {
+      window.addEventListener('unhandledrejection', function (e) {
+        var r = e && e.reason;
+        add('rejection', r instanceof Error ? r.message : fmtArgs([r]), r && r.stack);
+      });
+    }
+
+    if (window.console && console.error && !console.error.__uk_diag) {
+      var origError = console.error;
+      var wrapped = function () {
+        add('console.error', fmtArgs(arguments));
+        return origError.apply(console, arguments);
+      };
+      wrapped.__uk_diag = true;
+      console.error = wrapped;
+    }
+  }
+
+  function notify(text) {
+    try {
+      if (window.Lampa && Lampa.Noty) Lampa.Noty.show(text);
+    } catch (e) {}
+  }
+
+  function send() {
+    var endpoint = String(setting('uk_diag_endpoint', '') || '').replace(/\s+/g, '');
+    var token = String(setting('uk_diag_token', '') || '');
+    if (!endpoint) {
+      notify('UK Diag: не вказано адресу сервера в налаштуваннях');
+      return;
+    }
+    var payload = JSON.stringify({
+      plugin: 'uk-diag',
+      version: VERSION,
+      sent_at: new Date().toISOString(),
+      device: deviceInfo(),
+      entries: load().map(function (e) {
+        // entries saved by the previous version are not redacted yet
+        e.msg = redact(e.msg);
+        e.stack = redact(e.stack);
+        return e;
+      })
+    });
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', endpoint, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      if (token) xhr.setRequestHeader('X-Diag-Token', token);
+      xhr.timeout = 15000;
+      xhr.onload = function () {
+        notify(xhr.status >= 200 && xhr.status < 300
+          ? 'UK Diag: лог надіслано (' + load().length + ' записів)'
+          : 'UK Diag: сервер відповів ' + xhr.status);
+      };
+      xhr.onerror = function () { notify('UK Diag: не вдалося надіслати лог'); };
+      xhr.ontimeout = function () { notify('UK Diag: таймаут надсилання'); };
+      xhr.send(payload);
+    } catch (e) {
+      notify('UK Diag: помилка надсилання');
+    }
+  }
+
+  function summaryText() {
+    var entries = load();
+    if (!entries.length) return 'Лог порожній';
+    var lines = ['Записів: ' + entries.length];
+    var tail = entries.slice(-5);
+    for (var i = 0; i < tail.length; i++) {
+      var d = new Date(tail[i].ts);
+      lines.push(d.toLocaleTimeString() + ' [' + tail[i].type + '] ' + tail[i].msg.slice(0, 120));
+    }
+    return lines.join('\n');
+  }
+
+  function addSettings() {
+    try {
+      if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+      Lampa.SettingsApi.addComponent({
+        component: 'uk_diag',
+        name: 'UK Diag',
+        icon: '<svg height="36" viewBox="0 0 24 24" width="36" xmlns="http://www.w3.org/2000/svg"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" fill="currentColor"/></svg>'
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_diag',
+        param: { name: 'uk_diag_endpoint', type: 'input', values: '', placeholder: 'http://SERVER:8787/log', default: '' },
+        field: { name: 'Адреса сервера логів', description: 'Куди надсилати лог за кнопкою нижче' }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_diag',
+        param: { name: 'uk_diag_token', type: 'input', values: '', placeholder: 'токен', default: '' },
+        field: { name: 'Токен сервера', description: 'Збігається з токеном на VPS' }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_diag',
+        param: { name: 'uk_diag_send', type: 'button' },
+        field: { name: 'Надіслати лог на сервер', description: 'Надсилає тільки за цією кнопкою' },
+        onChange: function () { send(); }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_diag',
+        param: { name: 'uk_diag_summary', type: 'button' },
+        field: { name: 'Показати останні помилки', description: 'Короткий підсумок прямо на екрані' },
+        onChange: function () { notify(summaryText()); }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_diag',
+        param: { name: 'uk_diag_clear', type: 'button' },
+        field: { name: 'Очистити лог', description: 'Видалити всі зібрані записи' },
+        onChange: function () { save([]); notify('UK Diag: лог очищено'); }
+      });
+    } catch (e) { /* older Lampa: hooks still collect */ }
+  }
+
+  window.UkDiag = {
+    version: VERSION,
+    log: function (tag, message) { add('plugin:' + String(tag || 'log'), message); },
+    entries: load,
+    clear: function () { save([]); },
+    send: send,
+    summary: summaryText
+  };
+
+  installHooks();
+
+  function start() {
+    if (!window.Lampa) return;
+    addSettings();
+    add('plugin:uk-diag', 'started v' + VERSION);
+  }
+
+  if (window.appready) {
+    start();
+  } else if (window.Lampa && Lampa.Listener) {
+    Lampa.Listener.follow('app', function (e) {
+      if (e && e.type === 'ready') start();
+    });
+  }
+})();
+
+}
+
+/* ===== модуль UK Fallback — опис українською ===== */
+if (window.UkPack && window.UkPack.enabled('uk_pack_fallback')) {
+/**
+ * uk-fallback v2.0.1 — Lampa plugin
+ *
+ * When Ukrainian is selected and a TMDB card has no overview,
+ * fetch TMDB translations and fill overview (and optionally
+ * title/tagline) in the order: Ukrainian -> original language -> English
+ * (order is configurable in settings).
+ *
+ * v2 changes vs v1:
+ *  - no request at all when the card already has an overview;
+ *  - persistent cache in Lampa.Storage (30 days, negative cache 3 days);
+ *  - title/tagline fallback;
+ *  - settings: language order, title fallback on/off, debug log;
+ *  - in-flight request de-duplication.
+ */
+(function () {
+  'use strict';
+
+  if (window.plugin_uk_fallback_overview_ready) return;
+  window.plugin_uk_fallback_overview_ready = true;
+
+  var VERSION = '2.0.1';
+  var CACHE_KEY = 'uk_fallback_cache_v2';
+  var TTL_OK = 30 * 24 * 60 * 60 * 1000;
+  var TTL_NONE = 3 * 24 * 60 * 60 * 1000;
+  var CACHE_MAX = 300;
+  var INFLIGHT = {};
+
+  function cleanText(val) {
+    if (!val) return '';
+    return String(val).replace(/^\s+|\s+$/g, '');
+  }
+
+  function setting(name, fallback) {
+    try {
+      var v = Lampa.Storage.field(name);
+      if (v === undefined || v === null || v === '') v = Lampa.Storage.get(name, fallback);
+      return (v === undefined || v === null || v === '') ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function debug() {
+    if (setting('uk_fallback_debug', false)) {
+      var parts = Array.prototype.slice.call(arguments);
+      if (window.console && console.log) {
+        console.log.apply(console, ['[uk-fallback]'].concat(parts));
+      }
+      // Mirror into UK Diag (if installed) so debug lines can be sent
+      // from a TV without a console. Only while debug is enabled.
+      try {
+        if (window.UkDiag && UkDiag.log) {
+          UkDiag.log('uk-fallback', parts.map(function (a) {
+            return (a instanceof Error) ? a.message : String(a);
+          }).join(' '));
+        }
+      } catch (e) {}
+    }
+  }
+
+  function isUkSelected() {
+    var tmdbLang = String(setting('tmdb_lang', '') || '').toLowerCase();
+    var uiLang = String(setting('language', '') || '').toLowerCase();
+    var lang = tmdbLang || uiLang;
+    return lang.indexOf('uk') === 0;
+  }
+
+  function getMethod(e, movie) {
+    var method = (e.object && e.object.method) || movie.media_type || '';
+    if (method === 'movie' || method === 'tv') return method;
+    if (movie.original_name || movie.first_air_date || movie.number_of_seasons) return 'tv';
+    return 'movie';
+  }
+
+  function getTmdbId(e, movie) {
+    var source = String((e.object && e.object.source) || movie.source || 'tmdb').toLowerCase();
+    if (source !== 'tmdb' && source !== 'cub') return '';
+    var id = movie.tmdb_id || movie.id || '';
+    return /^\d+$/.test(String(id)) ? String(id) : '';
+  }
+
+  function buildTranslationsUrl(method, id) {
+    var url = Lampa.TMDB.api(method + '/' + id + '/translations');
+    var key = (typeof Lampa.TMDB.key === 'function') ? Lampa.TMDB.key() : '';
+    if (key && url.indexOf('api_key=') === -1) {
+      url += (url.indexOf('?') === -1 ? '?' : '&') + 'api_key=' + encodeURIComponent(key);
+    }
+    return url;
+  }
+
+  // ---- persistent cache -------------------------------------------------
+  function cacheLoad() {
+    try {
+      var raw = Lampa.Storage.get(CACHE_KEY, {});
+      if (typeof raw === 'string') raw = JSON.parse(raw || '{}');
+      return (raw && typeof raw === 'object') ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function cacheSave(cache) {
+    try {
+      var keys = Object.keys(cache);
+      if (keys.length > CACHE_MAX) {
+        keys.sort(function (a, b) { return (cache[a].ts || 0) - (cache[b].ts || 0); });
+        for (var i = 0; i < keys.length - CACHE_MAX; i++) delete cache[keys[i]];
+      }
+      Lampa.Storage.set(CACHE_KEY, cache);
+    } catch (e) { /* storage full/unavailable: plugin still works uncached */ }
+  }
+
+  function cacheGet(key) {
+    var entry = cacheLoad()[key];
+    if (!entry || !entry.ts) return undefined;
+    var ttl = entry.none ? TTL_NONE : TTL_OK;
+    if (Date.now() - entry.ts > ttl) return undefined;
+    return entry;
+  }
+
+  function cachePut(key, entry) {
+    var cache = cacheLoad();
+    entry.ts = Date.now();
+    cache[key] = entry;
+    cacheSave(cache);
+  }
+
+  // ---- translation picking ---------------------------------------------
+  function getCountryCodes(movie) {
+    var codes = [], i;
+    if (movie.origin_country) {
+      for (i = 0; i < movie.origin_country.length; i++) {
+        codes.push(String(movie.origin_country[i]).toUpperCase());
+      }
+    }
+    if (movie.production_countries) {
+      for (i = 0; i < movie.production_countries.length; i++) {
+        var pc = movie.production_countries[i];
+        if (pc && pc.iso_3166_1) codes.push(String(pc.iso_3166_1).toUpperCase());
+      }
+    }
+    return codes;
+  }
+
+  function findTranslation(list, lang, preferredCountries) {
+    if (!list || !list.length || !lang) return null;
+    lang = String(lang).toLowerCase();
+    var fallback = null;
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (!item || !item.data) continue;
+      if (String(item.iso_639_1 || '').toLowerCase() !== lang) continue;
+      var data = {
+        overview: cleanText(item.data.overview),
+        title: cleanText(item.data.title || item.data.name),
+        tagline: cleanText(item.data.tagline)
+      };
+      if (!data.overview && !data.title && !data.tagline) continue;
+      var country = String(item.iso_3166_1 || '').toUpperCase();
+      if (preferredCountries && preferredCountries.indexOf(country) !== -1) return data;
+      if (!fallback) fallback = data;
+    }
+    return fallback;
+  }
+
+  function languageOrder(movie) {
+    var orig = String(movie.original_language || '').toLowerCase();
+    var order = String(setting('uk_fallback_order', 'uk-orig-en'));
+    var seq;
+    if (order === 'uk-en-orig') seq = ['uk', 'en', orig];
+    else if (order === 'uk-en') seq = ['uk', 'en'];
+    else seq = ['uk', orig, 'en'];
+    var out = [];
+    for (var i = 0; i < seq.length; i++) {
+      if (seq[i] && out.indexOf(seq[i]) === -1) out.push(seq[i]);
+    }
+    return out;
+  }
+
+  function pickBest(translations, movie) {
+    var countries = getCountryCodes(movie);
+    var orig = String(movie.original_language || '').toLowerCase();
+    var order = languageOrder(movie);
+    var picked = { overview: '', title: '', tagline: '', lang: '' };
+    for (var i = 0; i < order.length; i++) {
+      var lang = order[i];
+      var preferred = lang === 'uk' ? ['UA'] : lang === 'en' ? ['US', 'GB'] : countries;
+      var data = findTranslation(translations, lang, preferred);
+      if (!data) continue;
+      if (!picked.overview && data.overview) {
+        picked.overview = data.overview;
+        picked.lang = lang;
+      }
+      if (!picked.title && data.title) picked.title = data.title;
+      if (!picked.tagline && data.tagline) picked.tagline = data.tagline;
+      if (picked.overview && picked.title && picked.tagline) break;
+      if (lang === orig && picked.overview) break;
+    }
+    return (picked.overview || picked.title || picked.tagline) ? picked : null;
+  }
+
+  // ---- applying to the card --------------------------------------------
+  function setText(render, selectors, text) {
+    if (!render || !render.find || !text) return;
+    for (var i = 0; i < selectors.length; i++) {
+      var el = render.find(selectors[i]);
+      if (el && el.length) el.text(text);
+    }
+  }
+
+  function applyPicked(render, movie, picked) {
+    if (picked.overview) {
+      movie.overview = picked.overview;
+      setText(render, ['.full-descr__text', '.full-start-new__descr', '.full-start__descr'], picked.overview);
+    }
+    if (setting('uk_fallback_title', true)) {
+      var currentTitle = cleanText(movie.title || movie.name);
+      var originalTitle = cleanText(movie.original_title || movie.original_name);
+      // Only replace a missing or untranslated (original) title.
+      if (picked.title && (!currentTitle || currentTitle === originalTitle)) {
+        if (movie.title !== undefined || movie.original_title) movie.title = picked.title;
+        if (movie.name !== undefined || movie.original_name) movie.name = picked.title;
+        setText(render, ['.full-start-new__title', '.full-start__title'], picked.title);
+      }
+      if (picked.tagline && !cleanText(movie.tagline)) {
+        movie.tagline = picked.tagline;
+        setText(render, ['.full-start-new__tagline', '.full-start__tagline'], picked.tagline);
+      }
+    }
+  }
+
+  function handleFullCard(e) {
+    try {
+      if (!e || e.type !== 'complite') return;
+      if (!isUkSelected()) return;
+
+      var movie = e.data && e.data.movie;
+      if (!movie) return;
+
+      // v2: card already has an overview -> nothing to do, no request.
+      if (cleanText(movie.overview)) { debug('overview present, skip'); return; }
+
+      var id = getTmdbId(e, movie);
+      if (!id) return;
+
+      var method = getMethod(e, movie);
+      var render = e.object && e.object.activity ? e.object.activity.render() : null;
+      var cacheKey = method + ':' + id;
+
+      var cached = cacheGet(cacheKey);
+      if (cached !== undefined) {
+        debug('cache hit', cacheKey, cached.none ? '(none)' : cached.lang);
+        if (!cached.none) applyPicked(render, movie, cached);
+        return;
+      }
+      if (INFLIGHT[cacheKey]) return;
+      INFLIGHT[cacheKey] = true;
+
+      var network = new Lampa.Reguest();
+      network.timeout(10000);
+      network.silent(
+        buildTranslationsUrl(method, id),
+        function (res) {
+          delete INFLIGHT[cacheKey];
+          try {
+            if (typeof res === 'string') res = JSON.parse(res);
+            var picked = (res && res.translations) ? pickBest(res.translations, movie) : null;
+            if (!picked) {
+              cachePut(cacheKey, { none: true });
+              debug('no translation found', cacheKey);
+              return;
+            }
+            cachePut(cacheKey, picked);
+            debug('applied', cacheKey, 'lang=' + picked.lang);
+            applyPicked(render, movie, picked);
+          } catch (err) {
+            debug('parse error', err);
+          }
+        },
+        function () {
+          delete INFLIGHT[cacheKey];
+          debug('request failed', cacheKey);
+        }
+      );
+    } catch (err) {
+      debug('error', err);
+    }
+  }
+
+  // ---- settings ---------------------------------------------------------
+  function addSettings() {
+    try {
+      if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+      Lampa.SettingsApi.addComponent({
+        component: 'uk_fallback',
+        name: 'UK Fallback',
+        icon: '<svg height="36" viewBox="0 0 24 24" width="36" xmlns="http://www.w3.org/2000/svg"><path d="M12.87 15.07l-2.54-2.51.03-.03c1.74-1.94 2.98-4.17 3.71-6.53H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z" fill="currentColor"/></svg>'
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_fallback',
+        param: {
+          name: 'uk_fallback_order',
+          type: 'select',
+          values: {
+            'uk-orig-en': 'Українська → оригінал → англійська',
+            'uk-en-orig': 'Українська → англійська → оригінал',
+            'uk-en': 'Українська → англійська'
+          },
+          default: 'uk-orig-en'
+        },
+        field: { name: 'Порядок мов опису', description: 'Який переклад підставляти, якщо українського немає' }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_fallback',
+        param: { name: 'uk_fallback_title', type: 'trigger', default: true },
+        field: { name: 'Підставляти назву і слоган', description: 'Якщо назва не перекладена або відсутня' }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_fallback',
+        param: { name: 'uk_fallback_debug', type: 'trigger', default: false },
+        field: { name: 'Debug-лог у консоль', description: 'Для діагностики плагіна' }
+      });
+    } catch (e) { /* older Lampa without SettingsApi: defaults apply */ }
+  }
+
+  function start() {
+    if (!window.Lampa || !Lampa.Listener || !Lampa.TMDB || !Lampa.Reguest) return;
+    addSettings();
+    Lampa.Listener.follow('full', handleFullCard);
+    debug('started, version', VERSION);
+  }
+
+  if (window.appready) {
+    start();
+  } else if (window.Lampa && Lampa.Listener) {
+    Lampa.Listener.follow('app', function (e) {
+      if (e && e.type === 'ready') start();
+    });
+  }
+})();
+
+}
+
+/* ===== модуль UK Control — аудит плагінів ===== */
+if (window.UkPack && window.UkPack.enabled('uk_pack_control')) {
+/**
+ * control v1.0.1 — UK Control: plugin audit for Lampa
+ *
+ * Inventories installed/loaded plugins and flags the things that bite
+ * on a TV: plain-http plugin URLs (code can be swapped in transit),
+ * duplicate URLs, many plugins from one unknown host, disabled
+ * leftovers. Cross-references UK Diag errors by plugin file name.
+ *
+ * Nothing is sent automatically. The audit can be shown on screen,
+ * written into UK Diag, or sent to the user's own diag server
+ * (reuses the UK Diag endpoint/token settings) from a button.
+ */
+(function () {
+  'use strict';
+
+  if (window.plugin_uk_control_ready) return;
+  window.plugin_uk_control_ready = true;
+
+  var VERSION = '1.0.1';
+
+  function setting(name, fallback) {
+    try {
+      var v = Lampa.Storage.field(name);
+      if (v === undefined || v === null || v === '') v = Lampa.Storage.get(name, fallback);
+      return (v === undefined || v === null) ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function notify(text) {
+    try {
+      if (window.Lampa && Lampa.Noty) Lampa.Noty.show(text);
+    } catch (e) {}
+  }
+
+  function diagLog(message) {
+    try {
+      if (window.UkDiag && UkDiag.log) UkDiag.log('uk-control', message);
+    } catch (e) {}
+  }
+
+  function parseUrl(url) {
+    var m = String(url || '').match(/^(https?):\/\/([^\/:?#]+)([^?#]*)/i);
+    if (!m) return null;
+    return { scheme: m[1].toLowerCase(), host: m[2].toLowerCase(), path: m[3] || '/' };
+  }
+
+  function cleanUrl(url) {
+    // Lampac appends ?email=...&origin=... to plugin URLs: strip the
+    // query for identity/dedupe and never report it (it carries email).
+    return String(url || '').split(/[?#]/)[0];
+  }
+
+  function fileName(url) {
+    var p = parseUrl(url);
+    if (!p) return String(url || '');
+    var parts = p.path.split('/');
+    return parts[parts.length - 1] || p.host;
+  }
+
+  // Installed plugins: Lampa keeps them in Storage key "plugins"
+  // as [{url|link, name, author, status}] (status 1 = enabled).
+  function installedPlugins() {
+    var out = [];
+    try {
+      var raw = Lampa.Storage.get('plugins', []);
+      if (typeof raw === 'string') raw = JSON.parse(raw || '[]');
+      if (Array.isArray(raw)) {
+        raw.forEach(function (p) {
+          if (!p) return;
+          var url = cleanUrl(p.url || p.link || '');
+          if (!url) return;
+          out.push({
+            url: url,
+            name: String(p.name || ''),
+            author: String(p.author || ''),
+            status: (p.status === undefined ? 1 : Number(p.status)),
+            source: 'installed'
+          });
+        });
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  // Actually loaded scripts (catches Lampac customPlugins and anything
+  // injected outside the installed list). Same-origin app scripts are
+  // skipped; only cross-origin .js counts as a plugin candidate.
+  function loadedScripts() {
+    var out = [];
+    try {
+      var seen = {};
+      var entries = (window.performance && performance.getEntriesByType)
+        ? performance.getEntriesByType('resource') : [];
+      entries.forEach(function (e) {
+        var url = cleanUrl(e.name || '');
+        if (!/\.js($|\?)/i.test(url)) return;
+        var p = parseUrl(url);
+        if (!p) return;
+        if (window.location && p.host === String(location.hostname).toLowerCase()) return;
+        if (seen[url]) return;
+        seen[url] = true;
+        out.push({
+          url: url,
+          name: '',
+          author: '',
+          status: 1,
+          source: 'loaded',
+          duration_ms: Math.round(e.duration || 0),
+          transfer_size: e.transferSize || 0
+        });
+      });
+    } catch (e) {}
+    return out;
+  }
+
+  function diagErrorsByFile() {
+    var counts = {};
+    try {
+      if (!window.UkDiag || !UkDiag.entries) return counts;
+      UkDiag.entries().forEach(function (e) {
+        var text = String(e.msg || '') + ' ' + String(e.stack || '');
+        var m = text.match(/([A-Za-z0-9_.-]+\.js)/g);
+        if (m) { var uniq = {}; m.forEach(function (f) { uniq[f] = true; }); Object.keys(uniq).forEach(function (f) { counts[f] = (counts[f] || 0) + (e.count || 1); }); }
+      });
+    } catch (e) {}
+    return counts;
+  }
+
+  function audit() {
+    var installed = installedPlugins();
+    var loaded = loadedScripts();
+    var byUrl = {};
+    installed.concat(loaded).forEach(function (p) {
+      if (!byUrl[p.url]) byUrl[p.url] = p;
+      else if (p.source === 'loaded') {
+        byUrl[p.url].loaded = true;
+        byUrl[p.url].duration_ms = p.duration_ms;
+      }
+    });
+    var plugins = Object.keys(byUrl).map(function (u) { return byUrl[u]; });
+    var errors = diagErrorsByFile();
+
+    var urlCounts = {};
+    var hostCounts = {};
+    installed.forEach(function (p) { urlCounts[p.url] = (urlCounts[p.url] || 0) + 1; });
+    plugins.forEach(function (p) {
+      var parsed = parseUrl(p.url);
+      p.host = parsed ? parsed.host : '';
+      p.scheme = parsed ? parsed.scheme : '';
+      p.file = fileName(p.url);
+      if (p.host) hostCounts[p.host] = (hostCounts[p.host] || 0) + 1;
+      p.errors = errors[p.file] || errors[p.file + '.js'] || 0;
+      p.flags = [];
+      var ownHost = window.location && p.host === String(location.hostname).toLowerCase();
+      if (p.scheme === 'http' && ownHost) p.flags.push('own-server');
+      else if (p.scheme === 'http') p.flags.push('http');
+      if (p.status === 0) p.flags.push('disabled');
+      if (p.errors > 0) p.flags.push('errors:' + p.errors);
+      if (/\.github\.io$/.test(p.host)) p.flags.push('github-pages');
+    });
+
+    var duplicates = Object.keys(urlCounts).filter(function (u) { return urlCounts[u] > 1; });
+    var http = plugins.filter(function (p) { return p.flags.indexOf('http') !== -1; });
+    var disabled = plugins.filter(function (p) { return p.status === 0; });
+    var withErrors = plugins.filter(function (p) { return p.errors > 0; });
+    var topHosts = Object.keys(hostCounts)
+      .map(function (h) { return { host: h, count: hostCounts[h] }; })
+      .sort(function (a, b) { return b.count - a.count; })
+      .slice(0, 5);
+
+    return {
+      version: VERSION,
+      at: new Date().toISOString(),
+      total: plugins.length,
+      installed: installed.length,
+      loaded: loaded.length,
+      http: http.length,
+      disabled: disabled.length,
+      duplicates: duplicates,
+      with_errors: withErrors.map(function (p) { return p.file + ' x' + p.errors; }),
+      top_hosts: topHosts,
+      plugins: plugins.map(function (p) {
+        return {
+          name: p.name, author: p.author, url: p.url, host: p.host,
+          scheme: p.scheme, status: p.status, source: p.source,
+          loaded: !!p.loaded || p.source === 'loaded',
+          duration_ms: p.duration_ms || 0, errors: p.errors, flags: p.flags
+        };
+      })
+    };
+  }
+
+  function summaryText(report) {
+    var r = report || audit();
+    var lines = [
+      'Плагінів: ' + r.total + ' (установлено ' + r.installed + ', завантажено ' + r.loaded + ')'
+    ];
+    if (r.http) lines.push('⚠ по http: ' + r.http + ' — код можуть підмінити по дорозі');
+    if (r.disabled) lines.push('Вимкнених: ' + r.disabled);
+    if (r.duplicates.length) lines.push('⚠ дублі адрес: ' + r.duplicates.length);
+    if (r.with_errors.length) lines.push('⚠ з помилками в UK Diag: ' + r.with_errors.join(', '));
+    if (!r.http && !r.duplicates.length && !r.with_errors.length) lines.push('Критичних прапорців нема');
+    if (r.top_hosts.length) {
+      lines.push('Хости: ' + r.top_hosts.map(function (h) { return h.host + '×' + h.count; }).join(', '));
+    }
+    return lines.join('\n');
+  }
+
+  function sendReport() {
+    var endpoint = String(setting('uk_diag_endpoint', '') || '').replace(/\s+/g, '');
+    var token = String(setting('uk_diag_token', '') || '');
+    if (!endpoint) {
+      notify('UK Control: спочатку впиши адресу сервера в UK Diag');
+      return;
+    }
+    var report = audit();
+    var payload = JSON.stringify({
+      plugin: 'uk-control',
+      version: VERSION,
+      sent_at: new Date().toISOString(),
+      entries: [{ ts: Date.now(), type: 'plugin:uk-control', msg: summaryText(report).replace(/\n/g, ' | '), count: 1 }],
+      audit: report
+    });
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', endpoint, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      if (token) xhr.setRequestHeader('X-Diag-Token', token);
+      xhr.timeout = 15000;
+      xhr.onload = function () {
+        notify(xhr.status >= 200 && xhr.status < 300
+          ? 'UK Control: аудит надіслано (' + report.total + ' плагінів)'
+          : 'UK Control: сервер відповів ' + xhr.status);
+      };
+      xhr.onerror = function () { notify('UK Control: не вдалося надіслати аудит'); };
+      xhr.ontimeout = function () { notify('UK Control: таймаут надсилання'); };
+      xhr.send(payload);
+    } catch (e) {
+      notify('UK Control: помилка надсилання');
+    }
+  }
+
+  function addSettings() {
+    try {
+      if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+      Lampa.SettingsApi.addComponent({
+        component: 'uk_control',
+        name: 'UK Control',
+        icon: '<svg height="36" viewBox="0 0 24 24" width="36" xmlns="http://www.w3.org/2000/svg"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" fill="currentColor"/></svg>'
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_control',
+        param: { name: 'uk_control_audit', type: 'button' },
+        field: { name: 'Аудит плагінів', description: 'Скільки плагінів, хто по http, дублі, помилки' },
+        onChange: function () {
+          var report = audit();
+          notify(summaryText(report));
+          diagLog(summaryText(report).replace(/\n/g, ' | '));
+        }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_control',
+        param: { name: 'uk_control_send', type: 'button' },
+        field: { name: 'Надіслати аудит на сервер', description: 'Повний список плагінів на твій VPS (адреса з UK Diag)' },
+        onChange: function () { sendReport(); }
+      });
+    } catch (e) { /* older Lampa */ }
+  }
+
+  window.UkControl = {
+    version: VERSION,
+    audit: audit,
+    summary: summaryText,
+    send: sendReport
+  };
+
+  function start() {
+    if (!window.Lampa) return;
+    addSettings();
+    // Give other plugins a moment to load before counting scripts.
+    setTimeout(function () {
+      try {
+        var r = audit();
+        diagLog('started v' + VERSION + ', plugins=' + r.total + ' http=' + r.http +
+          ' disabled=' + r.disabled + ' dup=' + r.duplicates.length);
+      } catch (e) {}
+    }, 3000);
+  }
+
+  if (window.appready) {
+    start();
+  } else if (window.Lampa && Lampa.Listener) {
+    Lampa.Listener.follow('app', function (e) {
+      if (e.type === 'ready') start();
+    });
+  }
+})();
+
+}
+
+/* ===== модуль UK Badge — доступність UA/PT ===== */
+if (window.UkPack && window.UkPack.enabled('uk_pack_badge')) {
+/**
+ * badge v1.0.1 — Ukrainian availability badge for Lampa
+ *
+ * On a movie/TV card shows where it is legally available in Ukraine
+ * (and optionally Portugal) according to TMDB watch providers
+ * (JustWatch data): subscription, free, rent, buy.
+ *
+ * Example line under the description:
+ *   🇺🇦 Netflix, MEGOGO · 🇵🇹 Max, Netflix
+ * If there is no data for a country, nothing is shown for it.
+ * Results are cached in Lampa.Storage for 7 days.
+ */
+(function () {
+  'use strict';
+
+  if (window.plugin_uk_badge_ready) return;
+  window.plugin_uk_badge_ready = true;
+
+  var VERSION = '1.0.1';
+  var CACHE_KEY = 'uk_badge_cache_v1';
+  var CACHE_MAX = 300;
+  var TTL = 7 * 24 * 60 * 60 * 1000;
+  var INFLIGHT = {};
+
+  var COUNTRIES = {
+    UA: { flag: '🇺🇦', name: 'Україна' },
+    PT: { flag: '🇵🇹', name: 'Португалія' }
+  };
+  var TYPE_LABELS = {
+    flatrate: '',
+    free: 'безкоштовно',
+    ads: 'з рекламою',
+    rent: 'оренда',
+    buy: 'купівля'
+  };
+  var TYPE_ORDER = ['flatrate', 'free', 'ads', 'rent', 'buy'];
+
+  function setting(name, fallback) {
+    try {
+      var v = Lampa.Storage.field(name);
+      if (v === undefined || v === null || v === '') v = Lampa.Storage.get(name, fallback);
+      return (v === undefined || v === null) ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function debug() {
+    if (!setting('uk_badge_debug', false)) return;
+    var parts = Array.prototype.slice.call(arguments);
+    if (window.console && console.log) console.log.apply(console, ['[uk-badge]'].concat(parts));
+    try {
+      if (window.UkDiag && UkDiag.log) {
+        UkDiag.log('uk-badge', parts.map(function (a) {
+          return (a instanceof Error) ? a.message : String(a);
+        }).join(' '));
+      }
+    } catch (e) {}
+  }
+
+  function countriesWanted() {
+    var mode = String(setting('uk_badge_countries', 'ua-pt'));
+    if (mode === 'ua') return ['UA'];
+    if (mode === 'pt') return ['PT'];
+    return ['UA', 'PT'];
+  }
+
+  function getMethod(e, movie) {
+    var method = (e.object && e.object.method) || movie.media_type || '';
+    if (method === 'movie' || method === 'tv') return method;
+    if (movie.original_name || movie.first_air_date || movie.number_of_seasons) return 'tv';
+    return 'movie';
+  }
+
+  function getTmdbId(e, movie) {
+    var source = String((e.object && e.object.source) || movie.source || 'tmdb').toLowerCase();
+    if (source !== 'tmdb' && source !== 'cub') return '';
+    var id = movie.tmdb_id || movie.id || '';
+    return /^\d+$/.test(String(id)) ? String(id) : '';
+  }
+
+  function buildUrl(method, id) {
+    var url = Lampa.TMDB.api(method + '/' + id + '/watch/providers');
+    var key = (typeof Lampa.TMDB.key === 'function') ? Lampa.TMDB.key() : '';
+    if (key && url.indexOf('api_key=') === -1) {
+      url += (url.indexOf('?') === -1 ? '?' : '&') + 'api_key=' + encodeURIComponent(key);
+    }
+    return url;
+  }
+
+  // ---- cache ------------------------------------------------------------
+  function cacheLoad() {
+    try {
+      var raw = Lampa.Storage.get(CACHE_KEY, {});
+      if (typeof raw === 'string') raw = JSON.parse(raw || '{}');
+      return (raw && typeof raw === 'object') ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function cacheGet(key) {
+    var entry = cacheLoad()[key];
+    if (!entry || !entry.ts) return undefined;
+    if (Date.now() - entry.ts > TTL) return undefined;
+    return entry;
+  }
+
+  function cachePut(key, entry) {
+    try {
+      var cache = cacheLoad();
+      entry.ts = Date.now();
+      cache[key] = entry;
+      var keys = Object.keys(cache);
+      if (keys.length > CACHE_MAX) {
+        keys.sort(function (a, b) { return (cache[a].ts || 0) - (cache[b].ts || 0); });
+        for (var i = 0; i < keys.length - CACHE_MAX; i++) delete cache[keys[i]];
+      }
+      Lampa.Storage.set(CACHE_KEY, cache);
+    } catch (e) {}
+  }
+
+  // ---- providers -> text --------------------------------------------------
+  function providersText(results) {
+    var chunks = [];
+    countriesWanted().forEach(function (code) {
+      var country = results && results[code];
+      if (!country) return;
+      var names = [];
+      var seen = {};
+      TYPE_ORDER.forEach(function (type) {
+        (country[type] || []).forEach(function (p) {
+          var name = String(p.provider_name || '').trim();
+          // "Apple TV Amazon Channel" next to "Apple TV" is the same service.
+          name = name.replace(/ Amazon Channel$/i, '');
+          if (!name || seen[name]) return;
+          seen[name] = true;
+          var label = TYPE_LABELS[type];
+          names.push(label ? name + ' (' + label + ')' : name);
+        });
+      });
+      if (names.length) {
+        chunks.push(COUNTRIES[code].flag + ' ' + names.slice(0, 6).join(', '));
+      }
+    });
+    return chunks.join('  ·  ');
+  }
+
+  function applyBadge(render, text) {
+    if (!render || !render.find || !text) return false;
+    if (render.find('.uk-badge').length) return true;
+    var anchors = ['.full-descr__text', '.full-start-new__descr', '.full-start__descr',
+      '.full-start-new__tagline', '.full-start__title', '.full-start-new__title'];
+    for (var i = 0; i < anchors.length; i++) {
+      var el = render.find(anchors[i]);
+      if (el && el.length) {
+        var div = document.createElement('div');
+        div.className = 'uk-badge';
+        div.style.cssText = 'margin-top:0.6em;font-size:0.95em;opacity:0.9;line-height:1.4';
+        div.textContent = text;
+        el.first().after(div);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function handleFullCard(e) {
+    try {
+      if (!e || e.type !== 'complite') return;
+      var movie = e.data && e.data.movie;
+      if (!movie) return;
+      var id = getTmdbId(e, movie);
+      if (!id) return;
+      var method = getMethod(e, movie);
+      var render = e.object && e.object.activity ? e.object.activity.render() : null;
+      var cacheKey = method + ':' + id + ':' + countriesWanted().join('-');
+
+      var cached = cacheGet(cacheKey);
+      if (cached !== undefined) {
+        debug('cache hit', cacheKey, cached.text || '(none)');
+        if (cached.text) applyBadge(render, cached.text);
+        return;
+      }
+      if (INFLIGHT[cacheKey]) return;
+      INFLIGHT[cacheKey] = true;
+
+      var network = new Lampa.Reguest();
+      network.timeout(10000);
+      network.silent(buildUrl(method, id), function (data) {
+        delete INFLIGHT[cacheKey];
+        var text = providersText(data && data.results);
+        cachePut(cacheKey, { text: text });
+        debug('providers', cacheKey, text || '(none)');
+        if (text) applyBadge(render, text);
+      }, function (err) {
+        delete INFLIGHT[cacheKey];
+        debug('request failed', cacheKey, err && err.status || '');
+      });
+    } catch (err) {
+      debug('error', err);
+    }
+  }
+
+  function addSettings() {
+    try {
+      if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+      Lampa.SettingsApi.addComponent({
+        component: 'uk_badge',
+        name: 'UK Badge',
+        icon: '<svg height="36" viewBox="0 0 24 24" width="36" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="currentColor"/></svg>'
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_badge',
+        param: {
+          name: 'uk_badge_countries', type: 'select',
+          values: { 'ua-pt': 'Україна і Португалія', 'ua': 'Тільки Україна', 'pt': 'Тільки Португалія' },
+          default: 'ua-pt'
+        },
+        field: { name: 'Країни доступності', description: 'Для яких країн показувати сервіси на картці' }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_badge',
+        param: { name: 'uk_badge_debug', type: 'trigger', default: false },
+        field: { name: 'Debug-лог', description: 'Писати події плагіна в UK Diag' }
+      });
+    } catch (e) { /* older Lampa */ }
+  }
+
+  window.UkBadge = { version: VERSION, text: providersText };
+
+  function start() {
+    if (!window.Lampa) return;
+    addSettings();
+    Lampa.Listener.follow('full', handleFullCard);
+    debug('started, version', VERSION);
+  }
+
+  if (window.appready) {
+    start();
+  } else if (window.Lampa && Lampa.Listener) {
+    Lampa.Listener.follow('app', function (e) {
+      if (e.type === 'ready') start();
+    });
+  }
+})();
+
+}
+
+/* ===== модуль UK Backup — бекап і парування ===== */
+if (window.UkPack && window.UkPack.enabled('uk_pack_backup')) {
+/**
+ * backup v1.3.0 — UK Backup: Lampa settings backup to your own VPS
+ *
+ * Button 1: collect localStorage (plugins, favorites, history,
+ * settings, timecodes) and POST it to <diag server>/backup.
+ * Button 2: fetch the latest backup and write it back, then restart
+ * Lampa. Server address and token are taken from UK Diag settings.
+ *
+ * Sensitive keys are never backed up: account/session/token/password
+ * keys and the UK Diag token itself stay on the device.
+ */
+(function () {
+  'use strict';
+
+  if (window.plugin_uk_backup_ready) return;
+  window.plugin_uk_backup_ready = true;
+
+  var VERSION = '1.3.0';
+  // Необов'язково: своя адреса сервера без /log. Порожньо = як раніше.
+  var SERVER = '';
+  var SKIP = /(account|session|token|password|passwd|secret|auth|uk_diag_token|(_|^)(key|uid|pin)$)/i;
+
+  function setting(name, fallback) {
+    try {
+      var v = Lampa.Storage.field(name);
+      if (v === undefined || v === null || v === '') v = Lampa.Storage.get(name, fallback);
+      return (v === undefined || v === null) ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function notify(text) {
+    try {
+      if (window.Lampa && Lampa.Noty) Lampa.Noty.show(text);
+    } catch (e) {}
+  }
+
+  function diagLog(message) {
+    try {
+      if (window.UkDiag && UkDiag.log) UkDiag.log('uk-backup', message);
+    } catch (e) {}
+  }
+
+  function serverBase() {
+    var endpoint = String(setting('uk_diag_endpoint', '') || '').replace(/\s+/g, '');
+    return (SERVER || endpoint).replace(/\/(log\/?)?$/, '');
+  }
+
+  function collect() {
+    var storage = {};
+    var skipped = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var key = localStorage.key(i);
+        if (!key) continue;
+        if (SKIP.test(key)) { skipped.push(key); continue; }
+        storage[key] = localStorage.getItem(key);
+      }
+    } catch (e) {}
+    return { storage: storage, skipped: skipped };
+  }
+
+  function request(method, path, body, done) {
+    var base = serverBase();
+    var token = String(setting('uk_diag_token', '') || '');
+    if (!base) {
+      notify('UK Backup: спочатку впиши адресу сервера в UK Diag');
+      return;
+    }
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open(method, base + path, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      if (token) xhr.setRequestHeader('X-Diag-Token', token);
+      xhr.timeout = 30000;
+      xhr.onload = function () { done(xhr.status, xhr.responseText); };
+      xhr.onerror = function () { done(0, ''); };
+      xhr.ontimeout = function () { done(-1, ''); };
+      xhr.send(body || null);
+    } catch (e) {
+      done(0, '');
+    }
+  }
+
+  function backup() {
+    var data = collect();
+    var keys = Object.keys(data.storage).length;
+    var payload = JSON.stringify({
+      plugin: 'uk-backup',
+      version: VERSION,
+      created_at: new Date().toISOString(),
+      storage: data.storage,
+      skipped_keys: data.skipped
+    });
+    notify('UK Backup: надсилаю ' + keys + ' ключів (' + Math.round(payload.length / 1024) + ' КБ)…');
+    request('POST', '/backup', payload, function (status, text) {
+      if (status >= 200 && status < 300) {
+        notify('UK Backup: збережено на сервері (' + keys + ' ключів)');
+        diagLog('backup saved keys=' + keys + ' bytes=' + payload.length);
+      } else {
+        notify('UK Backup: сервер відповів ' + status);
+        diagLog('backup failed status=' + status);
+      }
+    });
+  }
+
+  function restore() {
+    request('GET', '/backup/latest', null, function (status, text) {
+      if (status === 404) { notify('UK Backup: на сервері ще нема бекапу'); return; }
+      if (status < 200 || status >= 300) { notify('UK Backup: сервер відповів ' + status); return; }
+      var data;
+      try { data = JSON.parse(text); } catch (e) { notify('UK Backup: бекап пошкоджений'); return; }
+      var storage = data && data.storage;
+      if (!storage || typeof storage !== 'object') { notify('UK Backup: у бекапі нема даних'); return; }
+      confirmApply(data, function () {
+        var count = applyStorage(storage);
+        diagLog('restored keys=' + count + ' from=' + (data.created_at || '?'));
+        notify('UK Backup: відновлено ' + count + ' ключів. Перезапусти Lampa');
+      });
+    });
+  }
+
+  function pluginHosts(storage) {
+    var hosts = [];
+    try {
+      JSON.parse(storage.plugins || '[]').forEach(function (p) {
+        var m = String((p && (p.url || p.link)) || '').match(/^(https?:\/\/[^\/?#]+)/i);
+        if (m && hosts.indexOf(m[1]) === -1) hosts.push(m[1]);
+      });
+    } catch (e) {}
+    return hosts;
+  }
+
+  // Nothing is written until the user picks "restore".
+  function confirmApply(data, apply) {
+    if (!window.Lampa || !Lampa.Select || !Lampa.Controller) {
+      notify('UK Backup: нема вікна підтвердження, відновлення скасовано');
+      return;
+    }
+    var previous = Lampa.Controller.enabled().name;
+    var items = [
+      { title: 'Скасувати' },
+      { title: 'Відновити', subtitle: 'Бекап від ' + (data.created_at || '?'), ok: true }
+    ];
+    pluginHosts(data.storage).forEach(function (h) {
+      items.push({ title: 'Плагіни з ' + h });
+    });
+    Lampa.Select.show({
+      title: 'Відновити налаштування?',
+      items: items,
+      onSelect: function (item) {
+        Lampa.Controller.toggle(previous);
+        if (item.ok) apply();
+      },
+      onBack: function () { Lampa.Controller.toggle(previous); }
+    });
+  }
+
+  function applyStorage(storage) {
+    var count = 0;
+    Object.keys(storage || {}).forEach(function (key) {
+      // keep the current server address
+      if (SKIP.test(key) || key === 'uk_diag_endpoint') return;
+      try { localStorage.setItem(key, storage[key]); count++; } catch (e) {}
+    });
+    return count;
+  }
+
+  // Pair a new device with a one-time code from the Telegram bot (/pair).
+  function pair() {
+    var code = String(setting('uk_backup_pair_code', '') || '').replace(/\D/g, '');
+    if (!code) { notify('UK Backup: впиши код з Telegram-бота (/pair)'); return; }
+    var base = (SERVER || 'http://' + window.location.hostname + ':8787').replace(/\/$/, '');
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', base + '/pair/redeem', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.timeout = 30000;
+      xhr.onload = function () {
+        var data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (e) {}
+        if (xhr.status < 200 || xhr.status >= 300 || !data || !data.ok) {
+          notify('UK Backup: код не підійшов або прострочений');
+          return;
+        }
+        try { Lampa.Storage.set('uk_diag_endpoint', base + '/log'); } catch (e) {}
+        try { Lampa.Storage.set('uk_diag_token', data.token); } catch (e) {}
+        diagLog('paired');
+        if (!data.backup || !data.backup.storage) {
+          notify('UK Backup: пристрій підключено, бекапу ще нема');
+          return;
+        }
+        confirmApply(data.backup, function () {
+          var count = applyStorage(data.backup.storage);
+          diagLog('restored after pairing, keys=' + count);
+          notify('UK Backup: відновлено ' + count + ' ключів. Перезапусти Lampa');
+        });
+      };
+      xhr.onerror = function () { notify('UK Backup: сервер недоступний'); };
+      xhr.ontimeout = function () { notify('UK Backup: таймаут'); };
+      xhr.send(JSON.stringify({ code: code, device: { ua: navigator.userAgent, name: (Lampa.Storage.field && Lampa.Storage.field('device_name')) || '' } }));
+    } catch (e) {
+      notify('UK Backup: помилка підключення');
+    }
+  }
+
+  function addSettings() {
+    try {
+      if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+      Lampa.SettingsApi.addComponent({
+        component: 'uk_backup',
+        name: 'UK Backup',
+        icon: '<svg height="36" viewBox="0 0 24 24" width="36" xmlns="http://www.w3.org/2000/svg"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor"/></svg>'
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_backup',
+        param: { name: 'uk_backup_pair_code', type: 'input', values: '', placeholder: '6 цифр з бота', default: '' },
+        field: { name: 'Код підключення пристрою', description: 'У Telegram-боті: /pair — код діє 10 хвилин' }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_backup',
+        param: { name: 'uk_backup_pair', type: 'button' },
+        field: { name: 'Підключити цей пристрій', description: 'Підтягне налаштування з сервера за кодом вище' },
+        onChange: function () { pair(); }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_backup',
+        param: { name: 'uk_backup_save', type: 'button' },
+        field: { name: 'Зробити бекап на сервер', description: 'Плагіни, обране, історія, налаштування — на твій VPS' },
+        onChange: function () { backup(); }
+      });
+      Lampa.SettingsApi.addParam({
+        component: 'uk_backup',
+        param: { name: 'uk_backup_restore', type: 'button' },
+        field: { name: 'Відновити з сервера', description: 'Останній бекап перезапише поточні налаштування' },
+        onChange: function () { restore(); }
+      });
+    } catch (e) { /* older Lampa */ }
+  }
+
+  window.UkBackup = { version: VERSION, backup: backup, restore: restore, collect: collect, pair: pair };
+
+  function start() {
+    if (!window.Lampa) return;
+    addSettings();
+    diagLog('started v' + VERSION);
+  }
+
+  if (window.appready) {
+    start();
+  } else if (window.Lampa && Lampa.Listener) {
+    Lampa.Listener.follow('app', function (e) {
+      if (e.type === 'ready') start();
+    });
+  }
+})();
+
+}
+
+/* ===== модуль UK Continue — продовжити перегляд ===== */
+if (window.UkPack && window.UkPack.enabled('uk_pack_continue')) {
+/**
+ * continue v1.0.0 — UK Continue for Lampa
+ *
+ * Row "Продовжити перегляд" at the top of the main screen, built from
+ * local watch progress: lampac_timecode_cards (what was watched) +
+ * file_view* (percent/time). Cards are fetched from TMDB and cached
+ * in Lampa.Storage for 7 days. Finished titles (>95%) are hidden.
+ */
+(function () {
+  'use strict';
+  if (window.plugin_uk_continue_ready) return;
+  window.plugin_uk_continue_ready = true;
+
+  var VERSION = '1.0.0';
+  var CACHE_KEY = 'uk_continue_cache_v2';
+  var CACHE_MAX = 100;
+  var TTL = 7 * 24 * 60 * 60 * 1000;
+  var MAX_ITEMS = 20;
+
+  function debug() {
+    try {
+      if (window.UkDiag && UkDiag.log) {
+        UkDiag.log('uk-continue', Array.prototype.slice.call(arguments).join(' '));
+      }
+    } catch (e) {}
+  }
+
+  function parseJSON(v, fallback) {
+    try {
+      if (typeof v === 'string') return JSON.parse(v);
+      return v || fallback;
+    } catch (e) { return fallback; }
+  }
+
+  function progressMap() {
+    var map = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf('file_view') !== 0) continue;
+        var data = parseJSON(localStorage.getItem(k), {});
+        Object.keys(data || {}).forEach(function (h) {
+          var e = data[h] || {};
+          if (e.card) map[e.card] = e;
+          if (e.id) map[String(e.id).replace('-', '_')] = e;
+        });
+      }
+    } catch (e) {}
+    return map;
+  }
+
+  function watchedList() {
+    var cards = [];
+    try {
+      cards = parseJSON(Lampa.Storage.get('lampac_timecode_cards', '[]'), []);
+    } catch (e) {}
+    if (!Array.isArray(cards)) cards = [];
+    var prog = progressMap();
+    var seen = {};
+    var out = [];
+    cards.forEach(function (c) {
+      if (!c || !c.i || !c.t) return;
+      var key = c.t + '_' + c.i;
+      if (seen[key]) return;
+      seen[key] = true;
+      var p = prog[key] || {};
+      if (p.percent !== undefined && p.percent >= 95) return;
+      out.push({ id: c.i, type: c.t, percent: p.percent, updated: p.updated || 0 });
+    });
+    out.sort(function (a, b) { return b.updated - a.updated; });
+    return out.slice(0, MAX_ITEMS);
+  }
+
+  function cacheGet() {
+    try { return parseJSON(Lampa.Storage.get(CACHE_KEY, '{}'), {}); }
+    catch (e) { return {}; }
+  }
+  function cacheSet(cache) {
+    var keys = Object.keys(cache);
+    if (keys.length > CACHE_MAX) {
+      keys.sort(function (a, b) { return (cache[a].at || 0) - (cache[b].at || 0); });
+      keys.slice(0, keys.length - CACHE_MAX).forEach(function (k) { delete cache[k]; });
+    }
+    try { Lampa.Storage.set(CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+  }
+
+  function fetchCard(item, cache, done) {
+    var key = item.type + '_' + item.id;
+    var hit = cache[key];
+    if (hit && Date.now() - hit.at < TTL) return done(hit.card);
+    var url;
+    try {
+      url = Lampa.TMDB.api(item.type + '/' + item.id);
+      if (url.indexOf('api_key=') === -1) {
+        url += (url.indexOf('?') === -1 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key();
+      }
+    } catch (e) { return done(null); }
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.timeout = 10000;
+    xhr.onload = function () {
+      if (xhr.status < 200 || xhr.status >= 300) return done(null);
+      try {
+        var card = JSON.parse(xhr.responseText);
+        card.media_type = item.type;
+        cache[key] = { at: Date.now(), card: card };
+        done(card);
+      } catch (e) { done(null); }
+    };
+    xhr.onerror = xhr.ontimeout = function () { done(null); };
+    xhr.send();
+  }
+
+  function loadCards(cb) {
+    var items = watchedList();
+    if (!items.length) return cb([]);
+    var cache = cacheGet();
+    var results = new Array(items.length);
+    var left = items.length;
+    items.forEach(function (item, idx) {
+      fetchCard(item, cache, function (card) {
+        results[idx] = card;
+        if (--left === 0) {
+          cacheSet(cache);
+          cb(results.filter(Boolean));
+        }
+      });
+    });
+  }
+
+  function init() {
+    if (!Lampa.ContentRows || !Lampa.ContentRows.add) {
+      debug('ContentRows unavailable');
+      return;
+    }
+    Lampa.ContentRows.add({
+      name: 'uk_continue',
+      title: 'Продовжити перегляд',
+      index: 0,
+      screen: ['main'],
+      call: function () {
+        return function (call) {
+          loadCards(function (cards) {
+            debug('row cards', cards.length);
+            if (!cards.length) return call();
+            call({
+              title: 'Продовжити перегляд',
+              results: cards,
+              total_pages: 1
+            });
+          });
+        };
+      }
+    });
+    debug('started', VERSION);
+  }
+
+  window.UkContinue = { version: VERSION, list: watchedList };
+
+  if (window.appready) init();
+  else if (Lampa.Listener) {
+    Lampa.Listener.follow('app', function (e) {
+      if (e.type === 'ready') init();
+    });
+  }
+})();
+
+}
