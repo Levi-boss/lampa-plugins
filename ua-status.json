@@ -1,0 +1,76 @@
+{
+  "updated_at": "2026-12-31T18:16:04Z",
+  "working_channels": 46,
+  "full_channels": 134,
+  "unique_channels": 134,
+  "streams_checked": 237,
+  "streams_working": 65,
+  "epg": {
+    "mapped_channels": 31,
+    "playlist_channels": 46,
+    "programmes": 3680,
+    "sources_ok": [
+      "epgshare-ua1",
+      "iptvx",
+      "epgx",
+      "dearbulut-ua"
+    ]
+  },
+  "sources": [
+    {
+      "id": "iptv-org-ua",
+      "ok": true,
+      "entries": 153
+    },
+    {
+      "id": "iptv-org-ua-raw",
+      "ok": true,
+      "entries": 152
+    },
+    {
+      "id": "iptv-org-ua-gitlab",
+      "ok": true,
+      "entries": 156
+    },
+    {
+      "id": "iptv-org-ukr",
+      "ok": true,
+      "entries": 128
+    },
+    {
+      "id": "iptv-org-streams-json",
+      "ok": true,
+      "entries": 157
+    },
+    {
+      "id": "free-tv-ukraine",
+      "ok": true,
+      "entries": 37
+    },
+    {
+      "id": "free-epg-de-ua",
+      "ok": true,
+      "entries": 136
+    },
+    {
+      "id": "dearbulut-ua",
+      "ok": true,
+      "entries": 135
+    },
+    {
+      "id": "nexonic-ua",
+      "ok": true,
+      "entries": 29
+    },
+    {
+      "id": "jpt-ukraine",
+      "ok": true,
+      "entries": 37
+    },
+    {
+      "id": "official-static",
+      "ok": true,
+      "entries": 14
+    }
+  ]
+}
