@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.2.0 — всі UK-плагіни в одному файлі
+ * uk-pack v1.3.0 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -21,6 +21,7 @@
     { key: 'backup', setting: 'uk_pack_backup', label: 'UK Backup — бекап і парування' },
     { key: 'continue', setting: 'uk_pack_continue', label: 'UK Continue — продовжити перегляд' },
     { key: 'rating', setting: 'uk_pack_rating', label: 'UK Rating — рейтинг TMDB' },
+    { key: 'trailer', setting: 'uk_pack_trailer', label: 'UK Trailer — трейлери' },
   ];
 
   function enabled(setting) {
@@ -1856,6 +1857,208 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
   }
 
   window.UkRating = { version: VERSION, text: buildText };
+
+  if (window.appready) init();
+  else if (Lampa.Listener) {
+    Lampa.Listener.follow('app', function (e) {
+      if (e.type === 'ready') init();
+    });
+  }
+})();
+
+}
+
+/* ===== модуль UK Trailer — трейлери ===== */
+if (window.UkPack && window.UkPack.enabled('uk_pack_trailer')) {
+/**
+ * trailer v1.0.0 — UK Trailer: трейлери на картці
+ *
+ * Під описом показує кнопку «🎬 Трейлери». Список бере з TMDB videos:
+ * спочатку українські, потім англійські. Вибір відкриває YouTube.
+ * Кеш у Lampa.Storage на 7 днів. Трейлерів нема — кнопки нема.
+ */
+(function () {
+  'use strict';
+
+  if (window.plugin_uk_trailer_ready) return;
+  window.plugin_uk_trailer_ready = true;
+
+  var VERSION = '1.0.0';
+  var CACHE_KEY = 'uk_trailer_cache_v1';
+  var CACHE_MAX = 300;
+  var TTL = 7 * 24 * 60 * 60 * 1000;
+  var INFLIGHT = {};
+
+  function setting(name, fallback) {
+    try {
+      var v = Lampa.Storage.field(name);
+      if (v === undefined || v === null || v === '') v = Lampa.Storage.get(name, fallback);
+      return (v === undefined || v === null) ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+
+  function debug() {
+    if (!setting('uk_trailer_debug', false)) return;
+    var parts = Array.prototype.slice.call(arguments);
+    try {
+      if (window.UkDiag && UkDiag.log) {
+        UkDiag.log('uk-trailer', parts.map(function (a) { return String(a); }).join(' '));
+      }
+    } catch (e) {}
+  }
+
+  function cacheGet(key) {
+    try {
+      var cache = Lampa.Storage.get(CACHE_KEY, {}) || {};
+      var hit = cache[key];
+      if (hit && Date.now() - hit.at < TTL) return hit;
+    } catch (e) {}
+    return null;
+  }
+
+  function cachePut(key, value) {
+    try {
+      var cache = Lampa.Storage.get(CACHE_KEY, {}) || {};
+      cache[key] = value;
+      var keys = Object.keys(cache);
+      if (keys.length > CACHE_MAX) {
+        keys.sort(function (a, b) { return (cache[a].at || 0) - (cache[b].at || 0); });
+        keys.slice(0, keys.length - CACHE_MAX).forEach(function (k) { delete cache[k]; });
+      }
+      Lampa.Storage.set(CACHE_KEY, cache);
+    } catch (e) {}
+  }
+
+  function pickVideos(results, lang) {
+    return (results || []).filter(function (v) {
+      return v && v.site === 'YouTube' && v.key &&
+        (v.type === 'Trailer' || v.type === 'Teaser');
+    }).map(function (v) {
+      return { key: v.key, name: v.name || 'Трейлер', lang: lang, type: v.type };
+    });
+  }
+
+  function fetchVideos(method, id, lang, done) {
+    var url = Lampa.TMDB.api(method + '/' + id + '/videos');
+    url += (url.indexOf('?') === -1 ? '?' : '&') + 'language=' + lang;
+    if (url.indexOf('api_key=') === -1) url += '&api_key=' + Lampa.TMDB.key();
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.timeout = 15000;
+    xhr.onload = function () {
+      if (xhr.status < 200 || xhr.status >= 300) return done([]);
+      try { done(pickVideos(JSON.parse(xhr.responseText).results, lang)); }
+      catch (e) { done([]); }
+    };
+    xhr.onerror = xhr.ontimeout = function () { done([]); };
+    xhr.send();
+  }
+
+  function openList(videos) {
+    if (!Lampa.Select || !Lampa.Controller) {
+      window.open('https://www.youtube.com/watch?v=' + videos[0].key, '_blank');
+      return;
+    }
+    var previous = Lampa.Controller.enabled().name;
+    var items = videos.slice(0, 10).map(function (v) {
+      return {
+        title: (v.lang === 'uk-UA' ? '🇺🇦 ' : '🌍 ') + v.name,
+        subtitle: v.type === 'Teaser' ? 'Тизер' : 'Трейлер',
+        video: v
+      };
+    });
+    Lampa.Select.show({
+      title: 'Трейлери',
+      items: items,
+      onSelect: function (item) {
+        Lampa.Controller.toggle(previous);
+        window.open('https://www.youtube.com/watch?v=' + item.video.key, '_blank');
+      },
+      onBack: function () { Lampa.Controller.toggle(previous); }
+    });
+  }
+
+  function insert(videos) {
+    if (!videos || !videos.length) return;
+    var anchors = ['.uk-rating', '.uk-badge', '.full-descr__text', '.full-start-new__descr', '.full-start__descr'];
+    for (var i = 0; i < anchors.length; i++) {
+      var el = document.querySelector(anchors[i]);
+      if (el && el.parentNode) {
+        if (el.parentNode.querySelector('.uk-trailer')) return;
+        var div = document.createElement('div');
+        div.className = 'uk-trailer selector';
+        div.style.cssText = 'margin-top:.6em;font-size:1.05em;cursor:pointer;text-decoration:underline';
+        var uk = videos.filter(function (v) { return v.lang === 'uk-UA'; }).length;
+        div.textContent = '🎬 Трейлери (' + videos.length + (uk ? ', українських: ' + uk : '') + ')';
+        div.addEventListener('click', function () { openList(videos); });
+        el.parentNode.insertBefore(div, el.nextSibling);
+        return;
+      }
+    }
+  }
+
+  function handle(e) {
+    var movie = (e.object && e.object.movie) || e.movie || {};
+    var method = (e.object && e.object.method) || movie.media_type || '';
+    if (method !== 'movie' && method !== 'tv') {
+      method = (movie.original_name || movie.first_air_date) ? 'tv' : 'movie';
+    }
+    var source = String((e.object && e.object.source) || movie.source || 'tmdb').toLowerCase();
+    if (source !== 'tmdb' && source !== 'cub') return;
+    var id = movie.tmdb_id || movie.id || '';
+    if (!/^\d+$/.test(String(id))) return;
+
+    var key = method + ':' + id;
+    var cached = cacheGet(key);
+    if (cached) {
+      debug('cache hit', key, (cached.videos || []).length);
+      insert(cached.videos);
+      return;
+    }
+    if (INFLIGHT[key]) return;
+    INFLIGHT[key] = true;
+
+    fetchVideos(method, id, 'uk-UA', function (uk) {
+      fetchVideos(method, id, 'en-US', function (en) {
+        delete INFLIGHT[key];
+        var seen = {};
+        var videos = uk.concat(en).filter(function (v) {
+          if (seen[v.key]) return false;
+          seen[v.key] = true;
+          return true;
+        });
+        cachePut(key, { videos: videos, at: Date.now() });
+        debug('videos', key, videos.length, 'uk', uk.length);
+        insert(videos);
+      });
+    });
+  }
+
+  function addSettings() {
+    if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+    Lampa.SettingsApi.addComponent({
+      component: 'uk_trailer',
+      name: 'UK Trailer',
+      icon: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M10 9l5 3-5 3V9z" fill="currentColor"/></svg>'
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'uk_trailer',
+      param: { name: 'uk_trailer_debug', type: 'trigger', default: false },
+      field: { name: 'Debug-лог у UK Diag', description: 'Писати події модуля в UK Diag' }
+    });
+  }
+
+  function init() {
+    addSettings();
+    if (Lampa.Listener) {
+      Lampa.Listener.follow('full', function (e) {
+        if (e.type === 'complite') handle(e);
+      });
+    }
+    debug('started', VERSION);
+  }
+
+  window.UkTrailer = { version: VERSION };
 
   if (window.appready) init();
   else if (Lampa.Listener) {
