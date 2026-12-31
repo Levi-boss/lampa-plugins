@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.4.1 — всі UK-плагіни в одному файлі
+ * uk-pack v1.4.2 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.4.1';
+  var VERSION = '1.4.2';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -1773,11 +1773,12 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
     return '⭐ TMDB ' + avg.toFixed(1) + ' · ' + formatVotes(votes) + ' голосів';
   }
 
-  function insert(text) {
+  function insert(render, text) {
     if (!text) return;
     var anchors = ['.uk-badge', '.full-descr__text', '.full-start-new__descr', '.full-start__descr', '.full-descr', '.full-start-new__details', '.full-start__details', '.full-start-new', '.full-start'];
     for (var i = 0; i < anchors.length; i++) {
-      var el = document.querySelector(anchors[i]);
+      var found = render && render.find ? render.find(anchors[i]) : null;
+      var el = found && found.length ? found[0] : document.querySelector(anchors[i]);
       if (el && el.parentNode) {
         if (el.parentNode.querySelector('.uk-rating')) return;
         var div = document.createElement('div');
@@ -1791,6 +1792,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
   }
 
   function handle(e) {
+    var render = e.object && e.object.activity ? e.object.activity.render() : null;
     var movie = (e.object && e.object.movie) || e.movie || {};
     var method = (e.object && e.object.method) || movie.media_type || '';
     if (method !== 'movie' && method !== 'tv') {
@@ -1805,7 +1807,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
     var cached = cacheGet(key);
     if (cached) {
       debug('cache hit', key, cached.text || '(none)');
-      insert(cached.text);
+      insert(render, cached.text);
       return;
     }
     if (INFLIGHT[key]) return;
@@ -1826,7 +1828,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
         var text = buildText(data);
         cachePut(key, { text: text, at: Date.now() });
         debug('rating', key, text || '(none)');
-        insert(text);
+        insert(render, text);
       } catch (err) {}
     };
     xhr.onerror = xhr.ontimeout = function () { delete INFLIGHT[key]; };
@@ -1979,11 +1981,12 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_trailer')) {
     });
   }
 
-  function insert(videos) {
+  function insert(render, videos) {
     if (!videos || !videos.length) return;
     var anchors = ['.uk-rating', '.uk-badge', '.full-descr__text', '.full-start-new__descr', '.full-start__descr', '.full-descr', '.full-start-new__details', '.full-start__details', '.full-start-new', '.full-start'];
     for (var i = 0; i < anchors.length; i++) {
-      var el = document.querySelector(anchors[i]);
+      var found = render && render.find ? render.find(anchors[i]) : null;
+      var el = found && found.length ? found[0] : document.querySelector(anchors[i]);
       if (el && el.parentNode) {
         if (el.parentNode.querySelector('.uk-trailer')) return;
         var div = document.createElement('div');
@@ -1999,6 +2002,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_trailer')) {
   }
 
   function handle(e) {
+    var render = e.object && e.object.activity ? e.object.activity.render() : null;
     var movie = (e.object && e.object.movie) || e.movie || {};
     var method = (e.object && e.object.method) || movie.media_type || '';
     if (method !== 'movie' && method !== 'tv') {
@@ -2013,7 +2017,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_trailer')) {
     var cached = cacheGet(key);
     if (cached) {
       debug('cache hit', key, (cached.videos || []).length);
-      insert(cached.videos);
+      insert(render, cached.videos);
       return;
     }
     if (INFLIGHT[key]) return;
@@ -2030,7 +2034,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_trailer')) {
         });
         cachePut(key, { videos: videos, at: Date.now() });
         debug('videos', key, videos.length, 'uk', uk.length);
-        insert(videos);
+        insert(render, videos);
       });
     });
   }
