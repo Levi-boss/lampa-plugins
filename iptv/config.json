@@ -78,6 +78,14 @@
       "type": "m3u_file",
       "path": "iptv/official.m3u",
       "enabled": true
+    },
+    {
+      "id": "extra-ua",
+      "type": "m3u_file",
+      "path": "sources/extra-ua.m3u",
+      "enabled": true,
+      "keep_group": true,
+      "keep_unreachable": true
     }
   ],
   "metadata": {

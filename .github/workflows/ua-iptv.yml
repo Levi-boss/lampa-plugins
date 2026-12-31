@@ -11,6 +11,7 @@ on:
       - "iptv/aliases.json"
       - "iptv/build_playlist.py"
       - "iptv/official.m3u"
+      - "sources/extra-ua.m3u"
       - ".github/workflows/ua-iptv.yml"
 
 permissions:

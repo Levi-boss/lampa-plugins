@@ -382,6 +382,12 @@ class Builder:
                 entries = [e for e in entries if self.is_ukrainian_entry(e)]
             if source.get("skip_subscription_marked"):
                 entries = [e for e in entries if not e.get("subscription_marked")]
+            if source.get("keep_unreachable"):
+                for entry in entries:
+                    entry["geo_blocked"] = True
+            if source.get("keep_group"):
+                for entry in entries:
+                    entry["keep_group"] = True
             self.source_stats.append({"id": sid, "ok": True, "entries": len(entries)})
             return entries
         except Exception as exc:  # noqa: BLE001
@@ -468,7 +474,7 @@ class Builder:
         # Keep well-known Ukraine-facing services that iptv-org lists under UA playlists.
         if cid in {"CurrentTimeTV.cz", "MusicBoxPolska.pl"}:
             return True
-        if entry.get("source") == "official-static":
+        if entry.get("source") in {"official-static", "extra-ua"}:
             return True
         return False
 
@@ -521,6 +527,19 @@ class Builder:
         return ""
 
     def category_for(self, cid: str, name: str, group: str) -> str:
+        if group in {
+            "Новини",
+            "Регіональні",
+            "Загальні",
+            "Дитячі",
+            "Музика",
+            "Спорт",
+            "Кіно",
+            "Розважальні",
+            "Релігійні",
+            "Стиль життя",
+        }:
+            return group
         meta = self.channels_meta.get(cid) or {}
         cats = [str(c).lower() for c in (meta.get("categories") or [])]
         mapping = self.config.get("category_map", {})
@@ -592,7 +611,9 @@ class Builder:
             if logo and not channel["logo"]:
                 channel["logo"] = logo
             group = self.category_for(cid, channel["name"], entry.get("group") or "")
-            if group and (not channel["group"] or channel["group"] == "Загальні"):
+            if entry.get("keep_group") and entry.get("group"):
+                channel["group"] = entry["group"]
+            elif group and (not channel["group"] or channel["group"] == "Загальні"):
                 channel["group"] = group
             existing_urls = {s["url"] for s in channel["streams"]}
             if url not in existing_urls:
@@ -607,8 +628,12 @@ class Builder:
                 )
             else:
                 for stream in channel["streams"]:
-                    if stream["url"] == url and entry.get("geo_blocked"):
+                    if stream["url"] != url:
+                        continue
+                    if entry.get("geo_blocked"):
                         stream["geo_blocked"] = True
+                    if entry.get("source") == "extra-ua":
+                        stream["source"] = "extra-ua"
             url_seen.add(url)
         # Second pass: merge leftover keys that share a normalized name.
         by_name = {}
@@ -702,10 +727,14 @@ class Builder:
         for channel in channels.values():
             streams = channel["streams"]
             ok_streams = [s for s in streams if s.get("check_ok")]
+            ok_streams.sort(key=lambda s: 0 if s.get("source") == "extra-ua" else 1)
             keep_streams = [s for s in streams if s.get("keep")]
             geo_streams = [s for s in streams if s.get("geo_hint") or s.get("geo_blocked")]
             if ok_streams:
                 chosen = ok_streams[: max_fallbacks + 1]
+                for stream in ok_streams:
+                    if stream.get("source") == "extra-ua" and stream not in chosen:
+                        chosen.append(stream)
                 working.append({**channel, "streams": chosen, "status": "working"})
             if keep_streams or geo_streams:
                 pool = ok_streams + [s for s in keep_streams if s not in ok_streams] + [
@@ -720,8 +749,12 @@ class Builder:
                     seen.add(stream["url"])
                     uniq.append(stream)
                 if uniq:
+                    chosen = uniq[: max_fallbacks + 1]
+                    for stream in uniq:
+                        if stream.get("source") == "extra-ua" and stream not in chosen:
+                            chosen.append(stream)
                     status = "working" if ok_streams else ("geo" if geo_streams else "unstable")
-                    full.append({**channel, "streams": uniq[: max_fallbacks + 1], "status": status})
+                    full.append({**channel, "streams": chosen, "status": status})
         working.sort(key=lambda c: (c.get("group") or "", c.get("name") or ""))
         full.sort(key=lambda c: (c.get("group") or "", c.get("name") or ""))
         return working, full
