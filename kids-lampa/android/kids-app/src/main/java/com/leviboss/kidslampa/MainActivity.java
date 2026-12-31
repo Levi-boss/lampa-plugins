@@ -14,6 +14,12 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
 public class MainActivity extends Activity {
     private WebView web;
 
@@ -36,7 +42,12 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                injectPushedConfig(view);
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "KidsBridge");
 
@@ -63,6 +74,27 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack();
         // Swallow back so the child stays in the kids app. Adult exit is PIN in the page.
+    }
+
+    /** Setup tool pushes JSON to /data/local/tmp/kids-lampa-config.json (adb, no secrets in git). */
+    private void injectPushedConfig(WebView view) {
+        File f = new File("/data/local/tmp/kids-lampa-config.json");
+        if (!f.isFile() || !f.canRead()) return;
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line).append('\n');
+        } catch (Exception e) {
+            return;
+        }
+        String json = sb.toString().trim();
+        if (json.isEmpty() || json.charAt(0) != '{') return;
+        String quoted = org.json.JSONObject.quote(json);
+        view.evaluateJavascript(
+                "(function(){try{var m=JSON.parse(" + quoted + ");" +
+                        "if(window.KidsConfig){KidsConfig.applyMap(m);KidsConfig.persist();}" +
+                        "}catch(e){}})();",
+                null);
     }
 
     private void hideSystemUi() {

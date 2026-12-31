@@ -2,6 +2,9 @@
 
 Планшет: **KFQUWI / quartz**, Fire OS **8.3.3.8** (Android 11), 2 ГБ RAM, екран 1024×600.
 
+Повне дослідження debloat, OTA, клавіатури, WebView, recovery і відкату: **[DEBLOAT.md](DEBLOAT.md)**.  
+Автоматизація з ПК (Windows/Linux/macOS): **[setup-tool/README.md](setup-tool/README.md)**.
+
 Це експериментальна інструкція. Кроки з Device Owner, Accessibility і поведінкою Home **не перевірені на вашому конкретному планшеті** — у середовищі збірки немає Fire 7. Позначки «не перевірено» стоять там, де ризик найбільший.
 
 Джерела, на які спирається текст:
@@ -14,6 +17,9 @@
 - [Fully Kiosk on Fire](https://www.fully-kiosk.com/docs/en/faq/fire)
 - [Kiosk Satellite: Fire tablets](https://kiosksatellite.com/docs/fire/) — Device Owner на Fire недоступний через Parental Controls
 - Lampac Online API: [docs.lampac.dev/api/online](https://docs.lampac.dev/api/online)
+- deBLOATazon, тест саме KFQUWI 8.3.3.8: [FINDINGS](https://github.com/neurocosm/deBLOATazon_fire-tablet/blob/main/docs/FINDINGS.md)
+- Fire-Tools Debloat.txt: [список пакетів](https://github.com/mrhaydendp/Fire-Tools/blob/main/Fire-Tools/Debloat.txt)
+- DNS-блок OTA: [XDA](https://xdaforums.com/t/block-updates-dns-way-no-root-needed.4397079/page-6)
 
 ---
 
@@ -65,6 +71,20 @@ OTA повністю вимкнути на цій прошивці не можн
 Після OTA Amazon інколи знову вмикає свої пакети — перевірити debloat ще раз.
 
 ---
+
+### 2.1 Автоматизація з комп’ютера
+
+Замість ручного Toolbox можна запустити `kids-lampa/setup-tool/fire7-setup.bat` (Windows) або `./fire7-setup.sh`. Спочатку пункт status і `--dry-run`. Профіль за замовчуванням — `safe`. Деталі профілів і відкат: [DEBLOAT.md](DEBLOAT.md).
+
+Рекомендований короткий ланцюжок інструмента:
+
+1. `status` і `backup`
+2. за потреби `keyboard --apk …` (стокову клавіатуру не вимикати, доки нова не друкує)
+3. `debloat --profile safe`, перевірка планшета
+4. `install` APK дитячої Lampa, лаунчера і Just Player
+5. `push-config` з локальним `config.json` (секрети не комітити)
+6. `accessibility`
+7. `block-ota` лише після успішної перевірки; паралельно DNS на роутері
 
 ## 3. Оновити Amazon System WebView
 

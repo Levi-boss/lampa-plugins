@@ -26,6 +26,7 @@ public class LauncherActivity extends Activity {
                 startActivity(new Intent(LauncherActivity.this, PinActivity.class));
             }
         });
+        Kiosk.applyPushedPin(this);
         Kiosk.tryDeviceOwnerLock(this);
         if (!Kiosk.unlocked(this)) {
             Kiosk.launchKids(this);

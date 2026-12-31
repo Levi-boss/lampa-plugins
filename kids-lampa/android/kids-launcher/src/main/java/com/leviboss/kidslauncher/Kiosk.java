@@ -30,6 +30,23 @@ final class Kiosk {
         return prefs(c).getString("pin", "0000");
     }
 
+    /** Reads uk_kids_pin from the file the PC setup tool pushes. */
+    static void applyPushedPin(Context c) {
+        java.io.File f = new java.io.File("/data/local/tmp/kids-lampa-config.json");
+        if (!f.isFile() || !f.canRead()) return;
+        try {
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line);
+            r.close();
+            org.json.JSONObject o = new org.json.JSONObject(sb.toString());
+            String pin = o.optString("uk_kids_pin", "");
+            if (pin.length() >= 4) prefs(c).edit().putString("pin", pin).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
     static boolean isAllowedPackage(String pkg) {
         if (pkg == null) return false;
         return pkg.equals(KIDS_PKG)

@@ -50,7 +50,9 @@ cd android
 ./gradlew :kids-app:assembleDebug :kids-launcher:assembleDebug
 ```
 
-Встановлення й блокування планшета: [INSTALL.md](INSTALL.md).
+Встановлення й блокування планшета: [INSTALL.md](INSTALL.md).  
+Debloat, OTA, клавіатура, recovery: [DEBLOAT.md](DEBLOAT.md).  
+Інструмент з ПК: [setup-tool/README.md](setup-tool/README.md).
 
 ## Далі
 
