@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.6.1 — всі UK-плагіни в одному файлі
+ * uk-pack v1.7.0 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.6.1';
+  var VERSION = '1.7.0';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -24,6 +24,7 @@
     { key: 'trailer', setting: 'uk_pack_trailer', label: 'UK Trailer — трейлери' },
     { key: 'speed', setting: 'uk_pack_speed', label: 'UK Speed — тест швидкості' },
     { key: 'remote', setting: 'uk_pack_remote', label: 'UK Remote — налаштування з сервера' },
+    { key: 'iptv', setting: 'uk_pack_iptv', label: 'UK IPTV — власний IPTV без CUB' },
   ];
 
   function enabled(setting) {
@@ -2297,4 +2298,165 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_remote')) {
   }
 })();
 
+}
+
+/* ===== модуль UK IPTV — власний IPTV без CUB ===== */
+if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
+/**
+ * iptv v1.0.0 — UK IPTV: канали з m3u-плейлистів, без CUB
+ *
+ * Плейлисти за замовчуванням: відкриті списки iptv-org для України
+ * і Португалії. Свої адреси — у налаштуваннях UK IPTV або через
+ * UK Remote з сервера (ключ uk_iptv_playlists, адреси через кому).
+ * Пункт "UK IPTV" у головному меню: групи → канали → плеєр Lampa.
+ */
+(function () {
+  'use strict';
+  if (window.plugin_uk_iptv_ready) return;
+  window.plugin_uk_iptv_ready = true;
+
+  var VERSION = '1.0.0';
+  var DEFAULT_PLAYLISTS =
+    'https://iptv-org.github.io/iptv/countries/ua.m3u,' +
+    'https://iptv-org.github.io/iptv/countries/pt.m3u';
+
+  function log(msg) {
+    try { if (window.UkDiag) window.UkDiag.log('uk-iptv', msg); } catch (e) {}
+  }
+  function debugOn() {
+    try { return !!Lampa.Storage.field('uk_iptv_debug'); } catch (e) { return false; }
+  }
+  function playlists() {
+    var v = '';
+    try { v = Lampa.Storage.field('uk_iptv_playlists') || ''; } catch (e) {}
+    if (!v) v = DEFAULT_PLAYLISTS;
+    return String(v).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  function parseM3u(text) {
+    var channels = [];
+    var lines = String(text || '').split(/\r?\n/);
+    var cur = null;
+    lines.forEach(function (line) {
+      line = line.trim();
+      if (line.indexOf('#EXTINF') === 0) {
+        var name = line.slice(line.lastIndexOf(',') + 1).trim();
+        var group = (line.match(/group-title="([^"]*)"/) || [])[1] || 'Інше';
+        var logo = (line.match(/tvg-logo="([^"]*)"/) || [])[1] || '';
+        cur = { name: name || 'Канал', group: group, logo: logo, url: '' };
+      } else if (cur && line && line[0] !== '#') {
+        cur.url = line;
+        channels.push(cur);
+        cur = null;
+      }
+    });
+    return channels;
+  }
+
+  function fetchText(url, done) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.timeout = 20000;
+    xhr.onload = function () { done(xhr.status >= 200 && xhr.status < 300 ? xhr.responseText : null); };
+    xhr.onerror = function () { done(null); };
+    xhr.ontimeout = function () { done(null); };
+    xhr.send();
+  }
+
+  function loadChannels(done) {
+    var urls = playlists();
+    var all = [];
+    var left = urls.length;
+    if (!left) return done([]);
+    urls.forEach(function (url) {
+      fetchText(url, function (text) {
+        if (text) all = all.concat(parseM3u(text));
+        if (debugOn()) log('playlist ' + url + ' -> ' + (text ? parseM3u(text).length : 'fail'));
+        if (--left === 0) done(all);
+      });
+    });
+  }
+
+  function play(ch) {
+    log('play ' + ch.name);
+    try {
+      Lampa.Player.play({ url: ch.url, title: ch.name });
+    } catch (e) {
+      if (Lampa.Noty) Lampa.Noty.show('UK IPTV: не вдалося запустити ' + ch.name);
+    }
+  }
+
+  function showChannels(channels, group) {
+    var list = channels.filter(function (c) { return c.group === group; });
+    Lampa.Select.show({
+      title: group + ' (' + list.length + ')',
+      items: list.map(function (c) { return { title: c.name, channel: c }; }),
+      onSelect: function (item) { play(item.channel); },
+      onBack: function () { openIptv(); }
+    });
+  }
+
+  function openIptv() {
+    if (Lampa.Noty) Lampa.Noty.show('UK IPTV: завантажую канали…');
+    loadChannels(function (channels) {
+      if (!channels.length) {
+        if (Lampa.Noty) Lampa.Noty.show('UK IPTV: плейлисти не завантажилися');
+        return;
+      }
+      var groups = {};
+      channels.forEach(function (c) { groups[c.group] = (groups[c.group] || 0) + 1; });
+      var names = Object.keys(groups).sort();
+      log('channels ' + channels.length + ' groups ' + names.length);
+      Lampa.Select.show({
+        title: 'UK IPTV (' + channels.length + ' каналів)',
+        items: names.map(function (g) { return { title: g + ' (' + groups[g] + ')', group: g }; }),
+        onSelect: function (item) { showChannels(channels, item.group); },
+        onBack: function () { Lampa.Controller.toggle('menu'); }
+      });
+    });
+  }
+
+  function addSettings() {
+    if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+    Lampa.SettingsApi.addComponent({
+      component: 'uk_iptv',
+      name: 'UK IPTV',
+      icon: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 2l4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'uk_iptv',
+      param: { name: 'uk_iptv_playlists', type: 'input', placeholder: 'адреси m3u через кому', default: '' },
+      field: { name: 'Плейлисти m3u', description: 'Порожньо — Україна + Португалія (iptv-org)' }
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'uk_iptv',
+      param: { name: 'uk_iptv_debug', type: 'trigger', default: false },
+      field: { name: 'Debug у UK Diag' }
+    });
+  }
+
+  function addMenu() {
+    try {
+      if (Lampa.Menu && Lampa.Menu.addButton) {
+        Lampa.Menu.addButton(
+          '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 2l4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+          'UK IPTV',
+          openIptv
+        );
+      }
+    } catch (e) { log('menu fail ' + e.message); }
+  }
+
+  function start() {
+    addSettings();
+    addMenu();
+    log('started ' + VERSION);
+  }
+
+  if (window.appready) start();
+  else if (Lampa.Listener) Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') start(); });
+  else start();
+
+  window.UkIptv = { version: VERSION, open: openIptv, parse: parseM3u };
+})();
 }
