@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.5.0 — всі UK-плагіни в одному файлі
+ * uk-pack v1.6.0 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.5.0';
+  var VERSION = '1.6.0';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -23,6 +23,7 @@
     { key: 'rating', setting: 'uk_pack_rating', label: 'UK Rating — рейтинг TMDB' },
     { key: 'trailer', setting: 'uk_pack_trailer', label: 'UK Trailer — трейлери' },
     { key: 'speed', setting: 'uk_pack_speed', label: 'UK Speed — тест швидкості' },
+    { key: 'remote', setting: 'uk_pack_remote', label: 'UK Remote — налаштування з сервера' },
   ];
 
   function enabled(setting) {
@@ -2220,6 +2221,76 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_speed')) {
   else if (Lampa.Listener) {
     Lampa.Listener.follow('app', function (e) {
       if (e.type === 'ready') init();
+    });
+  }
+})();
+
+}
+
+/* ===== модуль UK Remote — налаштування з сервера ===== */
+if (window.UkPack && window.UkPack.enabled('uk_pack_remote')) {
+/**
+ * remote v1.0.0 — UK Remote: налаштування з власного сервера
+ *
+ * При старті забирає GET /settings з diag/backup сервера
+ * (адреса й токен — з налаштувань UK Diag) і застосовує
+ * тільки ключі uk_* у Storage. Так власник керує параметрами
+ * модулів без ручного введення на кожному пристрої.
+ */
+(function () {
+  'use strict';
+
+  if (window.plugin_uk_remote_ready) return;
+  window.plugin_uk_remote_ready = true;
+
+  var VERSION = '1.0.0';
+
+  function setting(name, fallback) {
+    try {
+      var v = Lampa.Storage.field(name);
+      if (v === undefined || v === null || v === '') v = Lampa.Storage.get(name, fallback);
+      return (v === undefined || v === null) ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+
+  function log(msg) {
+    try {
+      if (window.UkDiag && UkDiag.log) UkDiag.log('uk-remote', msg);
+    } catch (e) {}
+  }
+
+  function apply() {
+    var endpoint = String(setting('uk_diag_endpoint', '') || '');
+    var token = String(setting('uk_diag_token', '') || '');
+    if (!endpoint || !token) return;
+    var base = endpoint.replace(/\/log\/?$/, '');
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', base + '/settings', true);
+    xhr.setRequestHeader('X-Diag-Token', token);
+    xhr.timeout = 10000;
+    xhr.onload = function () {
+      if (xhr.status < 200 || xhr.status >= 300) return;
+      try {
+        var data = JSON.parse(xhr.responseText);
+        var settings = (data && data.settings) || {};
+        var count = 0;
+        Object.keys(settings).forEach(function (key) {
+          if (key.indexOf('uk_') !== 0) return;
+          try { Lampa.Storage.set(key, settings[key]); count++; } catch (e) {}
+        });
+        if (count) log('applied settings=' + count);
+      } catch (e) {}
+    };
+    xhr.onerror = xhr.ontimeout = function () {};
+    xhr.send();
+  }
+
+  window.UkRemote = { version: VERSION, apply: apply };
+
+  if (window.appready) apply();
+  else if (Lampa.Listener) {
+    Lampa.Listener.follow('app', function (e) {
+      if (e.type === 'ready') apply();
     });
   }
 })();
