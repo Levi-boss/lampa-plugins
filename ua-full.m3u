@@ -1,6 +1,6 @@
 #EXTM3U url-tvg="https://levi-boss.github.io/lampa-plugins/epg.xml.gz" x-tvg-url="https://levi-boss.github.io/lampa-plugins/epg.xml.gz"
 # Ukrainian IPTV — working + geo-blocked/unstable
-# Updated: 2026-12-31T20:21:07Z
+# Updated: 2026-12-31T20:26:19Z
 #EXTINF:-1 tvg-id="PixelTV.ua" tvg-name="Піксель TV" tvg-logo="https://i.imgur.com/ECro8Ah.png" group-title="Дитячі",Піксель TV
 https://cdn15.live-tv.cloud/ua_infinitas_tv/pixel-abr/playlist.m3u8
 #EXTINF:-1 tvg-id="1Plus1International.ua" tvg-name="1+1 International" tvg-logo="https://i.imgur.com/LOY0rtp.png" group-title="Загальні",1+1 International
@@ -45,12 +45,14 @@ https://api-tv.ipnet.ua/api/v1/manifest/2118742505.m3u8
 https://dash2.antik.sk/live/telekanal_dim/playlist.m3u8
 #EXTINF:-1 tvg-id="NTN.ua" tvg-name="НТН" tvg-logo="https://i.imgur.com/AmyCNJv.png" group-title="Загальні",НТН
 https://cdn15.live-tv.cloud/ua_infinitas_tv/ntn-abr/playlist.m3u8
+#EXTINF:-1 tvg-id="ATR.ua" tvg-name="ATR" tvg-logo="https://i.imgur.com/lRJAXC7.png" group-title="Культура",ATR
+http://api.tv.ipnet.ua/api/v1/manifest/2007308341.m3u8
+#EXTINF:-1 tvg-id="ATR.ua" tvg-name="ATR" tvg-logo="https://i.imgur.com/lRJAXC7.png" group-title="Культура",ATR (резерв)
+http://api.tv.ipnet.ua/api/v1/manifest/2007308341.m3u8?codec=mpeg4
 #EXTINF:-1 tvg-id="SuspilneKultura.ua" tvg-name="UA Культура" tvg-logo="https://i.imgur.com/hHMJV8e.png" group-title="Культура",UA Культура
-http://api.tv.ipnet.ua/api/v1/manifest/1311962540.m3u8?codec=mpeg4
-#EXTINF:-1 tvg-id="SuspilneKultura.ua" tvg-name="UA Культура" tvg-logo="https://i.imgur.com/hHMJV8e.png" group-title="Культура",UA Культура (резерв)
 http://api.tv.ipnet.ua/api/v1/manifest/1311962540.m3u8
 #EXTINF:-1 tvg-id="SuspilneKultura.ua" tvg-name="UA Культура" tvg-logo="https://i.imgur.com/hHMJV8e.png" group-title="Культура",UA Культура (резерв)
-http://api.tv.ipnet.ua/api/v1/manifest/1311962540.m3u8?codec=mpeg4&app=playlist
+https://cdn15.live-tv.cloud/suspilne/kultura-abr/playlist.m3u8
 #EXTINF:-1 tvg-id="FilmUADrama.ua" tvg-name="FilmUADrama" tvg-logo="https://i.imgur.com/Hnwsh5d.png" group-title="Кіно",FilmUADrama
 https://dash2.antik.sk/live/test_film_drama_atktv/playlist.m3u8
 #EXTINF:-1 tvg-id="HappyRadioTV.ua" tvg-name="Happy Radio TV" tvg-logo="https://i.imgur.com/PAw36qJ.png" group-title="Музика",Happy Radio TV
@@ -82,9 +84,9 @@ https://dash4.antik.sk/live/test_uatv/playlist.m3u8
 #EXTINF:-1 tvg-id="FREEDOM.ua" tvg-name="Freedom (FREEДOM) (UATV)" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/FreeDOMUAlogo.svg/960px-FreeDOMUAlogo.svg.png" group-title="Новини",Freedom (FREEДOM) (UATV) (резерв)
 https://dash2.antik.sk/live/test_uatv/playlist.m3u8
 #EXTINF:-1 tvg-id="ArmyTV.ua" tvg-name="Армія ТБ" tvg-logo="https://i.imgur.com/pGByjbh.png" group-title="Новини",Армія ТБ
-http://195.54.52.40/test/index.m3u8
-#EXTINF:-1 tvg-id="ArmyTV.ua" tvg-name="Армія ТБ" tvg-logo="https://i.imgur.com/pGByjbh.png" group-title="Новини",Армія ТБ (резерв)
 https://api-tv.ipnet.ua/api/v1/manifest/2118742632.m3u8
+#EXTINF:-1 tvg-id="ArmyTV.ua" tvg-name="Армія ТБ" tvg-logo="https://i.imgur.com/pGByjbh.png" group-title="Новини",Армія ТБ (резерв)
+http://195.54.52.40/test/index.m3u8
 #EXTINF:-1 tvg-id="EspresoTV.ua" tvg-name="Еспресо" tvg-logo="https://i.imgur.com/xNatV8K.png" group-title="Новини",Еспресо
 https://dash2.antik.sk/live/test_espresso/playlist.m3u8
 #EXTINF:-1 tvg-id="EspresoTV.ua" tvg-name="Еспресо" tvg-logo="https://i.imgur.com/xNatV8K.png" group-title="Новини",Еспресо (резерв)
@@ -106,9 +108,9 @@ http://api.tv.ipnet.ua/api/v1/manifest/1312714970.m3u8
 #EXTINF:-1 tvg-id="RadaTV.ua" tvg-name="Рада" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Rada_TV_%282021%29.svg/960px-Rada_TV_%282021%29.svg.png" group-title="Новини",Рада (резерв)
 http://api.tv.ipnet.ua/api/v1/manifest/1312714970.m3u8?codec=mpeg4
 #EXTINF:-1 tvg-id="Reporter.ua" tvg-name="Телеканал Репортер Одесса" tvg-logo="https://i.imgur.com/LyA3kBR.png" group-title="Новини",Телеканал Репортер Одесса
-http://cdn1.live-tv.od.ua:8081/31chod/31chod-abr/playlist.m3u8
-#EXTINF:-1 tvg-id="Reporter.ua" tvg-name="Телеканал Репортер Одесса" tvg-logo="https://i.imgur.com/LyA3kBR.png" group-title="Новини",Телеканал Репортер Одесса (резерв)
 http://cdn1.live-tv.od.ua:8081/31chod/31chod-abr/31chod/31chod/playlist.m3u8
+#EXTINF:-1 tvg-id="Reporter.ua" tvg-name="Телеканал Репортер Одесса" tvg-logo="https://i.imgur.com/LyA3kBR.png" group-title="Новини",Телеканал Репортер Одесса (резерв)
+http://cdn1.live-tv.od.ua:8081/31chod/31chod-abr/playlist.m3u8
 #EXTINF:-1 tvg-id="Channel33.ua" tvg-name="33 канал" group-title="Регіональні",33 канал
 https://33news.org/33chanel/live/chunklist_w1484176056.m3u8
 #EXTINF:-1 tvg-id="IzmailTV.ua" tvg-name="Izmail TV" tvg-logo="https://i.imgur.com/CxsUpGz.png" group-title="Регіональні",Izmail TV
@@ -178,9 +180,9 @@ http://stream.ntktv.ua/s/ntk/ntk.m3u8
 #EXTINF:-1 tvg-id="OrbitaTV.ua" tvg-name="Орбіта ТВ" tvg-logo="https://i.ibb.co/Bj4T9wB/logo-Orbita-fin14.png" group-title="Регіональні",Орбіта ТВ
 http://ftp.orbita.dn.ua/hls/orbita.m3u8
 #EXTINF:-1 tvg-id="PervyygorodskoyOdessa.ua" tvg-name="Первый Городской (Одесса)" tvg-logo="https://i.imgur.com/8qdc6aO.png" group-title="Регіональні",Первый Городской (Одесса)
-http://91.194.79.46:8081/stream2/channel2/playlist.m3u8
-#EXTINF:-1 tvg-id="PervyygorodskoyOdessa.ua" tvg-name="Первый Городской (Одесса)" tvg-logo="https://i.imgur.com/8qdc6aO.png" group-title="Регіональні",Первый Городской (Одесса) (резерв)
 http://91.194.79.46:8081/stream1/channel1/playlist.m3u8
+#EXTINF:-1 tvg-id="PervyygorodskoyOdessa.ua" tvg-name="Первый Городской (Одесса)" tvg-logo="https://i.imgur.com/8qdc6aO.png" group-title="Регіональні",Первый Городской (Одесса) (резерв)
+http://91.194.79.46:8081/stream2/channel2/playlist.m3u8
 #EXTINF:-1 tvg-id="PervyygorodskoyOdessa.ua" tvg-name="Первый Городской (Одесса)" tvg-logo="https://i.imgur.com/8qdc6aO.png" group-title="Регіональні",Первый Городской (Одесса) (резерв)
 https://live.1tv.od.ua/stream1/channel1/playlist.m3u8
 #EXTINF:-1 tvg-id="PershyiMiskyiKryvyiRih.ua" tvg-name="Перший міський Кривий Ріг" group-title="Регіональні",Перший міський Кривий Ріг
@@ -190,20 +192,20 @@ https://stream.rai.ua/rai/stream.m3u8
 #EXTINF:-1 tvg-id="TelekanalRAI.ua" tvg-name="РАІ" tvg-logo="https://i.imgur.com/Ouv51WB.png" group-title="Регіональні",РАІ (резерв)
 http://92.253.233.136/uploads/playlist.m3u8
 #EXTINF:-1 tvg-id="SK1.ua" tvg-name="СК1 Житомир" tvg-logo="https://i.imgur.com/XiXwr5h.png" group-title="Регіональні",СК1 Житомир
-http://cdn10.live-tv.od.ua:8081/sk1zt/sk1zt-abr/playlist.m3u8
-#EXTINF:-1 tvg-id="SK1.ua" tvg-name="СК1 Житомир" tvg-logo="https://i.imgur.com/XiXwr5h.png" group-title="Регіональні",СК1 Житомир (резерв)
 http://cdn10.live-tv.od.ua:8081/sk1zt/sk1zt720p/playlist.m3u8
+#EXTINF:-1 tvg-id="SK1.ua" tvg-name="СК1 Житомир" tvg-logo="https://i.imgur.com/XiXwr5h.png" group-title="Регіональні",СК1 Житомир (резерв)
+http://cdn10.live-tv.od.ua:8081/sk1zt/sk1zt-abr/playlist.m3u8
 #EXTINF:-1 tvg-id="SuspilneKyiv.ua" tvg-name="Суспільне Київ" tvg-logo="https://i.imgur.com/MeR1dJw.png" group-title="Регіональні",Суспільне Київ
 https://cdn15.live-tv.cloud/suspilne/suspkyiv/playlist.m3u8
 #EXTINF:-1 tvg-id="SuspilneLutsk.ua" tvg-name="Суспільне Луцьк" tvg-logo="https://i.imgur.com/QIin5nZ.png" group-title="Регіональні",Суспільне Луцьк
 https://cdn15.live-tv.cloud/suspilne/suspluc-abr/playlist.m3u8
 #EXTINF:-1 tvg-id="SferaTV.ua" tvg-name="Сфера ТВ" tvg-logo="https://i.imgur.com/S1h1t0G.png" group-title="Регіональні",Сфера ТВ
+http://cdn10.live-tv.od.ua:8081/sferarv/720p/playlist.m3u8
+#EXTINF:-1 tvg-id="SferaTV.ua" tvg-name="Сфера ТВ" tvg-logo="https://i.imgur.com/S1h1t0G.png" group-title="Регіональні",Сфера ТВ (резерв)
 http://cdn10.live-tv.od.ua:8081/sferarv/sferarv-abr/playlist.m3u8
 #EXTINF:-1 tvg-id="SferaTV.ua" tvg-name="Сфера ТВ" tvg-logo="https://i.imgur.com/S1h1t0G.png" group-title="Регіональні",Сфера ТВ (резерв)
 #EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:97.0) Gecko/20100101 Firefox/97.0
 https://cdn10.live-tv.cloud/sferarv/sferarv-abr/playlist.m3u8
-#EXTINF:-1 tvg-id="SferaTV.ua" tvg-name="Сфера ТВ" tvg-logo="https://i.imgur.com/S1h1t0G.png" group-title="Регіональні",Сфера ТВ (резерв)
-http://cdn10.live-tv.od.ua:8081/sferarv/720p/playlist.m3u8
 #EXTINF:-1 tvg-id="TVA.ua" tvg-name="ТВА (Чернiвцi)" tvg-logo="https://i.imgur.com/PtTQ5lv.png" group-title="Регіональні",ТВА (Чернiвцi)
 http://hls.cdn.ua/tva.ua_live/_definst_/livestream/playlist.m3u8
 #EXTINF:-1 tvg-id="TVA.ua" tvg-name="ТВА (Чернiвцi)" tvg-logo="https://i.imgur.com/PtTQ5lv.png" group-title="Регіональні",ТВА (Чернiвцi) (резерв)
@@ -228,5 +230,3 @@ https://cdn15.live-tv.cloud/suspilne/sport-abr/playlist.m3u8
 https://dash2.antik.sk/live/test_tridsatsest_hd_atktv/playlist.m3u8
 #EXTINF:-1 tvg-id="Rybalka.ua" tvg-name="Rybalka" tvg-logo="https://i.imgur.com/NafW0xT.png" group-title="Стиль життя",Rybalka
 https://dash2.antik.sk/live/test_rybalka_tv_atktv/playlist.m3u8
-#EXTINF:-1 tvg-id="UTravel.ua" tvg-name="U Travel" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/U_Travel.svg/1920px-U_Travel.svg.png" group-title="Стиль життя",U Travel
-http://194.213.121.1:4321/udp/228.0.0.42:1234

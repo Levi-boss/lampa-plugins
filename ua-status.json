@@ -1,14 +1,14 @@
 {
-  "updated_at": "2026-12-31T20:21:14Z",
-  "working_channels": 43,
+  "updated_at": "2026-12-31T20:26:25Z",
+  "working_channels": 52,
   "full_channels": 82,
   "unique_channels": 137,
   "streams_checked": 245,
-  "streams_working": 61,
+  "streams_working": 78,
   "epg": {
-    "mapped_channels": 28,
-    "playlist_channels": 43,
-    "programmes": 3251,
+    "mapped_channels": 31,
+    "playlist_channels": 52,
+    "programmes": 3303,
     "sources_ok": [
       "epgshare-ua1",
       "iptvx",
