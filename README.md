@@ -1,0 +1,69 @@
+# lampa-plugins
+
+Плагіни для Lampa. Файли віддаються через GitHub Pages:
+
+- https://levi-boss.github.io/lampa-plugins/uk-pack.js
+- https://levi-boss.github.io/lampa-plugins/uk-fallback.js
+- https://levi-boss.github.io/lampa-plugins/backup.js
+- https://levi-boss.github.io/lampa-plugins/badge.js
+- https://levi-boss.github.io/lampa-plugins/control.js
+- https://levi-boss.github.io/lampa-plugins/diag.js
+
+## Український IPTV-плейлист
+
+Щодня оновлюваний список відкритих українських каналів для офіційного IPTV-плагіна Lampa. У плейлист потрапляють лише безкоштовні публічні потоки. Платні пакети, піратські рестріми та пропагандистські / окупаційні канали відсікаються.
+
+### Посилання
+
+Після злиття в `main` файли доступні тут:
+
+- Плейлист (робочі канали): https://levi-boss.github.io/lampa-plugins/ua.m3u
+- Повний плейлист (разом із можливо гео-блокованими): https://levi-boss.github.io/lampa-plugins/ua-full.m3u
+- Телепрограма: https://levi-boss.github.io/lampa-plugins/epg.xml.gz
+- Статус збірки: https://levi-boss.github.io/lampa-plugins/ua-status.txt
+
+Запасні адреси, якщо Pages ще не оновився:
+
+- https://raw.githubusercontent.com/Levi-boss/lampa-plugins/main/ua.m3u
+- https://cdn.jsdelivr.net/gh/Levi-boss/lampa-plugins@main/ua.m3u
+- https://raw.githubusercontent.com/Levi-boss/lampa-plugins/main/epg.xml.gz
+
+### Як додати в Lampa
+
+1. **Налаштування → Розширення → Додати плагін** і вставте `https://cub.best/plugin/iptv`.
+2. У бічному меню відкрийте **IPTV → Додати новий плейлист** і вставте  
+   `https://levi-boss.github.io/lampa-plugins/ua.m3u`
+3. Довге натискання OK на плейлисті → **Оновити → Щодня**.
+4. **Налаштування → IPTV → Телегід → своє посилання** і вставте  
+   `https://levi-boss.github.io/lampa-plugins/epg.xml.gz`
+
+У заголовку плейлиста вже є `url-tvg` / `x-tvg-url`, тож частина плеєрів підхопить телепрограму сама. Якщо Lampa показує гід CUB, увімкніть своє посилання вручну.
+
+Якщо канал не відкривається з-за кордону, спробуйте `ua-full.m3u`: там лишаються потоки, які GitHub-раннер у США бачить як гео-блоковані, але в Україні вони часто працюють.
+
+### Як додати джерело
+
+1. Відкрийте `iptv/config.json`.
+2. Додайте об'єкт у масив `sources`:
+
+```json
+{
+  "id": "my-source",
+  "type": "m3u",
+  "url": "https://example.com/ukraine.m3u",
+  "enabled": true
+}
+```
+
+Підтримувані типи: `m3u` (віддалений плейлист), `m3u_file` (локальний файл), `iptv_org_streams` (JSON API iptv-org).
+
+3. За потреби допишіть канал у список виключень `exclude_tvg_ids` / `exclude_name_patterns`, а відповідність назв — у `iptv/aliases.json`.
+4. Запустіть збірку вручну: **Actions → ua-iptv → Run workflow**.
+
+Локально:
+
+```bash
+python3 iptv/build_playlist.py
+```
+
+Скрипт збирає джерела, прибирає дублікати, чистить назви, перевіряє потоки, підтягує логотипи й збирає компактний EPG. Потік зникає з робочого списку лише після кількох невдалих перевірок поспіль і повертається, коли знову відповідає.
