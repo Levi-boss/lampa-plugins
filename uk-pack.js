@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.8.0 — всі UK-плагіни в одному файлі
+ * uk-pack v1.8.1 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue,
  * Rating, Trailer, Speed, Remote, IPTV.
@@ -10,13 +10,15 @@
  *
  * v1.8.0 — UK IPTV переписано: вкладки категорій зверху,
  * картки каналів, EPG, типовий плейлист ua.m3u.
+ * v1.8.1 — виправлено падіння налаштувань UK IPTV, якщо в
+ * uk_iptv_playlists збережено рядок адрес.
  */
 (function () {
   'use strict';
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.8.0';
+  var VERSION = '1.8.1';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -97,7 +99,20 @@
     );
   }
 
+  function sanitizeSelect(name, allowed, fallback) {
+    try {
+      var v = Lampa.Storage.get(name, fallback);
+      if (allowed.indexOf(String(v)) < 0) Lampa.Storage.set(name, fallback);
+    } catch (e) {}
+  }
+
+  function sanitizeSettings() {
+    sanitizeSelect('uk_fallback_order', ['uk-orig-en', 'uk-en-orig', 'uk-en'], 'uk-orig-en');
+    sanitizeSelect('uk_badge_countries', ['ua-pt', 'ua', 'pt'], 'ua-pt');
+  }
+
   function init() {
+    sanitizeSettings();
     addSettings();
     addMenu();
     try {
@@ -2307,7 +2322,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_remote')) {
 /* ===== модуль UK IPTV — власний IPTV без CUB ===== */
 if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
 /**
- * iptv v1.8.0 — UK IPTV: вкладки категорій, картки каналів, EPG
+ * iptv v1.8.1 — UK IPTV: вкладки категорій, картки каналів, EPG
  *
  * Типовий плейлист: https://levi-boss.github.io/lampa-plugins/ua.m3u
  * Телепрограма: url-tvg з плейлиста або epg.xml.gz
@@ -2318,7 +2333,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
   if (window.plugin_uk_iptv_ready) return;
   window.plugin_uk_iptv_ready = true;
 
-  var VERSION = '1.8.0';
+  var VERSION = '1.8.1';
   var COMPONENT = 'uk_iptv';
   var DEFAULT_PLAYLIST = 'https://levi-boss.github.io/lampa-plugins/ua.m3u';
   var DEFAULT_EPG = 'https://levi-boss.github.io/lampa-plugins/epg.xml.gz';
@@ -2361,9 +2376,30 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
     } catch (e) { return fallback; }
   }
 
+  function isLegacyPlaylist(value) {
+    var v = String(value || '').toLowerCase();
+    if (!v) return false;
+    if (v.indexOf('iptv-org.github.io/iptv/countries/pt.m3u') >= 0) return true;
+    if (v.indexOf('iptv-org.github.io/iptv/countries/ua.m3u') >= 0 && v.indexOf('pt.m3u') >= 0) return true;
+    return false;
+  }
+
+  function migratePlaylists() {
+    var v = '';
+    try { v = String(Lampa.Storage.get('uk_iptv_playlists', '') || ''); } catch (e) { v = ''; }
+    if (!v) {
+      try { v = String(Lampa.Storage.field('uk_iptv_playlists') || ''); } catch (e2) { v = ''; }
+    }
+    if (!isLegacyPlaylist(v)) return;
+    try { Lampa.Storage.set('uk_iptv_playlists', ''); } catch (e3) {}
+    try { Lampa.Storage.set(CACHE_KEY, null); } catch (e4) {}
+    log('migrated legacy playlists');
+  }
+
   function playlistUrls() {
+    migratePlaylists();
     var v = String(setting('uk_iptv_playlists', '') || '');
-    if (!v) v = DEFAULT_PLAYLIST;
+    if (!v || isLegacyPlaylist(v)) v = DEFAULT_PLAYLIST;
     return v.split(',').map(function (s) { return String(s || '').replace(/^\s+|\s+$/g, ''); }).filter(function (s) { return !!s; });
   }
 
@@ -3178,12 +3214,12 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
     });
     Lampa.SettingsApi.addParam({
       component: COMPONENT,
-      param: { name: 'uk_iptv_playlists', type: 'input', placeholder: 'адреси m3u через кому', default: '' },
+      param: { name: 'uk_iptv_playlists', type: 'input', values: '', placeholder: 'адреси m3u через кому', default: '' },
       field: { name: 'Плейлисти m3u', description: 'Порожньо — український список ua.m3u' }
     });
     Lampa.SettingsApi.addParam({
       component: COMPONENT,
-      param: { name: 'uk_iptv_epg', type: 'input', placeholder: DEFAULT_EPG, default: '' },
+      param: { name: 'uk_iptv_epg', type: 'input', values: '', placeholder: DEFAULT_EPG, default: '' },
       field: { name: 'Телепрограма XMLTV', description: 'Порожньо — url-tvg з плейлиста або epg.xml.gz' }
     });
     Lampa.SettingsApi.addParam({
@@ -3221,6 +3257,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
   } catch (e) {}
 
   function start() {
+    migratePlaylists();
     try { Lampa.Component.add(COMPONENT, Component); } catch (e) { log('component fail ' + e.message); }
     addSettings();
     addMenu();
