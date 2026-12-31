@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Дитячий лаунчер</string>
+    <string name="guard_desc">Повертає планшет у дитячу Lampa після кнопки Додому.</string>
+</resources>
