@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.3.0 — всі UK-плагіни в одному файлі
+ * uk-pack v1.4.0 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -22,6 +22,7 @@
     { key: 'continue', setting: 'uk_pack_continue', label: 'UK Continue — продовжити перегляд' },
     { key: 'rating', setting: 'uk_pack_rating', label: 'UK Rating — рейтинг TMDB' },
     { key: 'trailer', setting: 'uk_pack_trailer', label: 'UK Trailer — трейлери' },
+    { key: 'speed', setting: 'uk_pack_speed', label: 'UK Speed — тест швидкості' },
   ];
 
   function enabled(setting) {
@@ -2059,6 +2060,117 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_trailer')) {
   }
 
   window.UkTrailer = { version: VERSION };
+
+  if (window.appready) init();
+  else if (Lampa.Listener) {
+    Lampa.Listener.follow('app', function (e) {
+      if (e.type === 'ready') init();
+    });
+  }
+})();
+
+}
+
+/* ===== модуль UK Speed — тест швидкості ===== */
+if (window.UkPack && window.UkPack.enabled('uk_pack_speed')) {
+/**
+ * speed v1.0.0 — UK Speed: пінг і швидкість до сервера
+ *
+ * У налаштуваннях UK Speed кнопка «Тест швидкості»:
+ *  - пінг до Lampac (цей сервер)
+ *  - пінг до diag/backup сервера (з налаштувань UK Diag)
+ *  - швидкість завантаження файлу плагіна з GitHub Pages
+ * Результат показує сповіщенням і пише в UK Diag.
+ */
+(function () {
+  'use strict';
+
+  if (window.plugin_uk_speed_ready) return;
+  window.plugin_uk_speed_ready = true;
+
+  var VERSION = '1.0.0';
+
+  function setting(name, fallback) {
+    try {
+      var v = Lampa.Storage.field(name);
+      if (v === undefined || v === null || v === '') v = Lampa.Storage.get(name, fallback);
+      return (v === undefined || v === null) ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+
+  function notify(text) {
+    if (Lampa.Noty) Lampa.Noty.show(text);
+    try {
+      if (window.UkDiag && UkDiag.log) UkDiag.log('uk-speed', text);
+    } catch (e) {}
+  }
+
+  function ping(url, done) {
+    var start = Date.now();
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url + (url.indexOf('?') === -1 ? '?' : '&') + '_=' + start, true);
+    xhr.timeout = 10000;
+    xhr.onload = function () { done(Date.now() - start); };
+    xhr.onerror = xhr.ontimeout = function () { done(-1); };
+    xhr.send();
+  }
+
+  function download(url, done) {
+    var start = Date.now();
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url + '?_=' + start, true);
+    xhr.timeout = 30000;
+    xhr.onload = function () {
+      var sec = (Date.now() - start) / 1000;
+      var bytes = (xhr.responseText || '').length;
+      done(sec > 0 ? (bytes * 8 / sec / 1000000) : 0, bytes);
+    };
+    xhr.onerror = xhr.ontimeout = function () { done(-1, 0); };
+    xhr.send();
+  }
+
+  function runTest() {
+    notify('UK Speed: міряю…');
+    var lampac = window.location.origin + '/';
+    var diagEndpoint = String(setting('uk_diag_endpoint', '') || '');
+    var diagBase = diagEndpoint.replace(/\/log\/?$/, '');
+    var lines = [];
+
+    ping(lampac, function (ms1) {
+      lines.push('Lampac: ' + (ms1 < 0 ? 'нема відповіді' : ms1 + ' мс'));
+      var next = function () {
+        download('https://levi-boss.github.io/lampa-plugins/uk-pack.js', function (mbps, bytes) {
+          lines.push('Завантаження: ' + (mbps < 0 ? 'помилка' : mbps.toFixed(1) + ' Мбіт/с'));
+          notify('UK Speed — ' + lines.join(' · '));
+        });
+      };
+      if (diagBase) {
+        ping(diagBase + '/health', function (ms2) {
+          lines.push('Сервер бекапів: ' + (ms2 < 0 ? 'нема відповіді' : ms2 + ' мс'));
+          next();
+        });
+      } else next();
+    });
+  }
+
+  function addSettings() {
+    if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
+    Lampa.SettingsApi.addComponent({
+      component: 'uk_speed',
+      name: 'UK Speed',
+      icon: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'uk_speed',
+      param: { name: 'uk_speed_test', type: 'button' },
+      field: { name: 'Тест швидкості', description: 'Пінг до Lampac і сервера бекапів, швидкість завантаження' },
+      onChange: function () { runTest(); }
+    });
+  }
+
+  function init() { addSettings(); }
+
+  window.UkSpeed = { version: VERSION, test: runTest };
 
   if (window.appready) init();
   else if (Lampa.Listener) {
