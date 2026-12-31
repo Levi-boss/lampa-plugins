@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.7.1 — всі UK-плагіни в одному файлі
+ * uk-pack v1.7.2 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.7.1';
+  var VERSION = '1.7.2';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -2397,6 +2397,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
   }
 
   function openIptv() {
+    log('open');
     if (Lampa.Noty) Lampa.Noty.show('UK IPTV: завантажую канали…');
     loadChannels(function (channels) {
       if (!channels.length) {
@@ -2407,12 +2408,12 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
       channels.forEach(function (c) { groups[c.group] = (groups[c.group] || 0) + 1; });
       var names = Object.keys(groups).sort();
       log('channels ' + channels.length + ' groups ' + names.length);
-      Lampa.Select.show({
+      setTimeout(function () { try { Lampa.Select.show({
         title: 'UK IPTV (' + channels.length + ' каналів)',
         items: names.map(function (g) { return { title: g + ' (' + groups[g] + ')', group: g }; }),
         onSelect: function (item) { showChannels(channels, item.group); },
         onBack: function () { Lampa.Controller.toggle('menu'); }
-      });
+      }); } catch (e) { log('select fail ' + e.message); } }, 300);
     });
   }
 
