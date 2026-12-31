@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.8.1 — всі UK-плагіни в одному файлі
+ * uk-pack v1.9.0 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue,
  * Rating, Trailer, Speed, Remote, IPTV.
@@ -12,13 +12,15 @@
  * картки каналів, EPG, типовий плейлист ua.m3u.
  * v1.8.1 — виправлено падіння налаштувань UK IPTV, якщо в
  * uk_iptv_playlists збережено рядок адрес.
+ * v1.9.0 — UK IPTV запускає канали через IPTV-плеєр Lampa
+ * і має власний запасний плеєр на hls.js.
  */
 (function () {
   'use strict';
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.8.1';
+  var VERSION = '1.9.0';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -109,6 +111,7 @@
   function sanitizeSettings() {
     sanitizeSelect('uk_fallback_order', ['uk-orig-en', 'uk-en-orig', 'uk-en'], 'uk-orig-en');
     sanitizeSelect('uk_badge_countries', ['ua-pt', 'ua', 'pt'], 'ua-pt');
+    sanitizeSelect('uk_iptv_player', ['auto', 'lampa', 'custom'], 'auto');
   }
 
   function init() {
@@ -2322,7 +2325,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_remote')) {
 /* ===== модуль UK IPTV — власний IPTV без CUB ===== */
 if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
 /**
- * iptv v1.8.1 — UK IPTV: вкладки категорій, картки каналів, EPG
+ * iptv v1.9.0 — UK IPTV: вкладки категорій, картки каналів, EPG, плеєр
  *
  * Типовий плейлист: https://levi-boss.github.io/lampa-plugins/ua.m3u
  * Телепрограма: url-tvg з плейлиста або epg.xml.gz
@@ -2333,7 +2336,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
   if (window.plugin_uk_iptv_ready) return;
   window.plugin_uk_iptv_ready = true;
 
-  var VERSION = '1.8.1';
+  var VERSION = '1.9.0';
   var COMPONENT = 'uk_iptv';
   var DEFAULT_PLAYLIST = 'https://levi-boss.github.io/lampa-plugins/ua.m3u';
   var DEFAULT_EPG = 'https://levi-boss.github.io/lampa-plugins/epg.xml.gz';
@@ -2371,7 +2374,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
     try {
       var v = Lampa.Storage.field(name);
       if (v === undefined || v === null || v === '') v = Lampa.Storage.get(name, fallback);
-      if (v === undefined || v === null || v === '') return fallback;
+      if (v === undefined || v === null || v === '' || v === 'undefined' || v === 'null') return fallback;
       return v;
     } catch (e) { return fallback; }
   }
@@ -2387,8 +2390,12 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
   function migratePlaylists() {
     var v = '';
     try { v = String(Lampa.Storage.get('uk_iptv_playlists', '') || ''); } catch (e) { v = ''; }
-    if (!v) {
+    if (!v || v === 'undefined' || v === 'null') {
       try { v = String(Lampa.Storage.field('uk_iptv_playlists') || ''); } catch (e2) { v = ''; }
+    }
+    if (v === 'undefined' || v === 'null') {
+      try { Lampa.Storage.set('uk_iptv_playlists', ''); } catch (eClear) {}
+      return;
     }
     if (!isLegacyPlaylist(v)) return;
     try { Lampa.Storage.set('uk_iptv_playlists', ''); } catch (e3) {}
@@ -2399,7 +2406,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
   function playlistUrls() {
     migratePlaylists();
     var v = String(setting('uk_iptv_playlists', '') || '');
-    if (!v || isLegacyPlaylist(v)) v = DEFAULT_PLAYLIST;
+    if (!v || v === 'undefined' || v === 'null' || isLegacyPlaylist(v)) v = DEFAULT_PLAYLIST;
     return v.split(',').map(function (s) { return String(s || '').replace(/^\s+|\s+$/g, ''); }).filter(function (s) { return !!s; });
   }
 
@@ -2740,6 +2747,30 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
     return null;
   }
 
+  function nextProgram(ch) {
+    var id = epgIdFor(ch);
+    var list = (id && state.epg[id]) || [];
+    var now = Date.now();
+    var i;
+    for (i = 0; i < list.length; i++) {
+      if (list[i].start > now) return list[i];
+    }
+    return null;
+  }
+
+  function playerMode() {
+    var v = String(setting('uk_iptv_player', 'auto') || 'auto');
+    if (v !== 'lampa' && v !== 'custom' && v !== 'auto') v = 'auto';
+    return v;
+  }
+
+  function wantsExternalPlayer() {
+    try {
+      var p = String(Lampa.Storage.field('player_iptv') || 'inner');
+      return !!(p && p !== 'inner' && p !== 'lampa');
+    } catch (e) { return false; }
+  }
+
   function formatClock(ts) {
     var d = new Date(ts);
     var h = d.getHours();
@@ -2909,24 +2940,342 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
     });
   }
 
+  var customPlayer = {
+    open: false,
+    list: [],
+    index: 0,
+    hls: null,
+    retries: 0,
+    watch: 0,
+    infoTimer: 0,
+    keyHandler: null
+  };
+  var lampaWatch = { timer: 0, token: 0 };
+
+  function channelIndex(ch, list) {
+    var i;
+    for (i = 0; i < list.length; i++) {
+      if (list[i] === ch || (list[i].url === ch.url && list[i].name === ch.name)) return i;
+    }
+    return 0;
+  }
+
+  function fillProgramBox(container, ch) {
+    var nowProg = currentProgram(ch);
+    var nextProg = nextProgram(ch);
+    var html = '';
+    if (!container) return;
+    if (nowProg) html += '<div class="player-panel-iptv-item__prog-item watch"><span>' + escapeHtml(formatClock(nowProg.start) + '  ' + nowProg.title) + '</span></div>';
+    if (nextProg) html += '<div class="player-panel-iptv-item__prog-item"><span>' + escapeHtml(formatClock(nextProg.start) + '  ' + nextProg.title) + '</span></div>';
+    if (!html) html = '<div class="player-panel-iptv-item__prog-load">Немає програми</div>';
+    try {
+      var el = container && container.jquery ? container[0] : (container && container[0] ? container[0] : container);
+      if (el) el.innerHTML = html;
+    } catch (e) {}
+  }
+
+  function playLampaIptv(ch, list) {
+    var index = channelIndex(ch, list);
+    var cache = {};
+    var data = {
+      url: list[index].url,
+      title: list[index].name,
+      position: index,
+      total: list.length,
+      iptv: true,
+      tv: true,
+      need_check_live_stream: true,
+      onGetChannel: function (position) {
+        var item = list[position] || list[0];
+        if (!cache[position]) {
+          cache[position] = {
+            name: item.name,
+            group: item.group || '',
+            url: item.url,
+            icons: [],
+            logo: item.logo || '',
+            original: item
+          };
+        }
+        setTimeout(function () {
+          try {
+            if (Lampa.Player.programReady) {
+              Lampa.Player.programReady({ channel: cache[position], position: 0, total: 1 });
+            }
+          } catch (e) {}
+        }, 40);
+        return cache[position];
+      },
+      onGetProgram: function (channel, position, container) {
+        var item = (channel && channel.original) || list[0];
+        fillProgramBox(container, item);
+      },
+      onPlay: function () {}
+    };
+    if (Lampa.Player.runas) {
+      try { Lampa.Player.runas(Lampa.Storage.field('player_iptv')); } catch (e0) {}
+    }
+    if (Lampa.Player.iptv) Lampa.Player.iptv(data);
+    else {
+      Lampa.Player.play({ title: data.title, url: data.url, tv: true, iptv: true });
+      if (Lampa.Player.playlist) {
+        Lampa.Player.playlist(list.map(function (item) {
+          return { title: item.name, url: item.url, tv: true };
+        }));
+      }
+    }
+  }
+
+  function lampaVideo() {
+    try {
+      if (Lampa.PlayerVideo && Lampa.PlayerVideo.video) return Lampa.PlayerVideo.video();
+    } catch (e) {}
+    return document.querySelector('.player video, video');
+  }
+
+  function stopLampaWatch() {
+    lampaWatch.token++;
+    if (lampaWatch.timer) {
+      clearTimeout(lampaWatch.timer);
+      lampaWatch.timer = 0;
+    }
+  }
+
+  function watchLampaPlayback(ch, list) {
+    var token = ++lampaWatch.token;
+    var started = Date.now();
+    function tick() {
+      var video, playing;
+      if (token !== lampaWatch.token) return;
+      if (!Lampa.Player.opened || !Lampa.Player.opened()) return;
+      video = lampaVideo();
+      playing = video && !video.paused && video.currentTime > 0.2;
+      if (playing) return;
+      if (video && video.error) {
+        fallbackFromLampa(ch, list);
+        return;
+      }
+      if (Date.now() - started > 9000) {
+        fallbackFromLampa(ch, list);
+        return;
+      }
+      lampaWatch.timer = setTimeout(tick, 700);
+    }
+    lampaWatch.timer = setTimeout(tick, 1200);
+  }
+
+  function fallbackFromLampa(ch, list) {
+    stopLampaWatch();
+    try { if (Lampa.Player.close) Lampa.Player.close(); } catch (e) {}
+    log('lampa player fallback');
+    setTimeout(function () { playCustom(ch, list); }, 250);
+  }
+
+  function loadHlsLib(done) {
+    var script;
+    if (window.Hls) return done(null);
+    script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+    script.onload = function () { done(window.Hls ? null : new Error('hls missing')); };
+    script.onerror = function () { done(new Error('hls load')); };
+    document.head.appendChild(script);
+  }
+
+  function destroyCustomMedia() {
+    var video = document.getElementById('uk-iptv-video');
+    if (customPlayer.watch) {
+      clearTimeout(customPlayer.watch);
+      customPlayer.watch = 0;
+    }
+    if (customPlayer.hls) {
+      try { customPlayer.hls.destroy(); } catch (e) {}
+      customPlayer.hls = null;
+    }
+    if (video) {
+      try { video.pause(); } catch (e2) {}
+      video.removeAttribute('src');
+      try { video.load(); } catch (e3) {}
+    }
+  }
+
+  function showCustomInfo(sticky) {
+    var bar = document.getElementById('uk-iptv-player-info');
+    var ch = customPlayer.list[customPlayer.index];
+    var nowProg, nextProg, epg;
+    if (!bar || !ch) return;
+    nowProg = currentProgram(ch);
+    nextProg = nextProgram(ch);
+    epg = '';
+    if (nowProg) epg += 'Зараз: ' + formatClock(nowProg.start) + '  ' + nowProg.title;
+    if (nextProg) epg += (epg ? '   Далі: ' : 'Далі: ') + formatClock(nextProg.start) + '  ' + nextProg.title;
+    bar.innerHTML = (ch.logo ? '<img src="' + escapeHtml(ch.logo) + '" alt="">' : '') +
+      '<div><b>' + escapeHtml(ch.name) + '</b><span>' + escapeHtml(epg || ch.group || '') + '</span></div>';
+    bar.className = 'uk-iptv-player__info show';
+    if (customPlayer.infoTimer) clearTimeout(customPlayer.infoTimer);
+    if (!sticky) {
+      customPlayer.infoTimer = setTimeout(function () {
+        if (bar) bar.className = 'uk-iptv-player__info';
+      }, 4000);
+    }
+  }
+
+  function attachCustomStream(url) {
+    var video = document.getElementById('uk-iptv-video');
+    var nativeHls;
+    if (!video) return;
+    destroyCustomMedia();
+    nativeHls = false;
+    try { nativeHls = video.canPlayType('application/vnd.apple.mpegurl'); } catch (e) {}
+    if (/\.m3u8($|\?)/i.test(url) && !nativeHls) {
+      loadHlsLib(function (err) {
+        if (!customPlayer.open) return;
+        if (err || !window.Hls || !window.Hls.isSupported()) {
+          video.src = url;
+          try {
+            var playNative = video.play();
+            if (playNative && playNative['catch']) playNative['catch'](function () {});
+          } catch (ePlay) {}
+          return;
+        }
+        customPlayer.hls = new window.Hls({ enableWorker: false });
+        customPlayer.hls.loadSource(url);
+        customPlayer.hls.attachMedia(video);
+        customPlayer.hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
+          try {
+            var playHls = video.play();
+            if (playHls && playHls['catch']) playHls['catch'](function () {});
+          } catch (e2) {}
+        });
+        customPlayer.hls.on(window.Hls.Events.ERROR, function (ev, data) {
+          if (data && data.fatal) onCustomError();
+        });
+      });
+    } else {
+      video.src = url;
+      try {
+        var playSrc = video.play();
+        if (playSrc && playSrc['catch']) playSrc['catch'](function () {});
+      } catch (e3) {}
+    }
+    customPlayer.watch = setTimeout(function () {
+      var v = document.getElementById('uk-iptv-video');
+      if (!customPlayer.open || !v) return;
+      if (v.currentTime > 0.2 && !v.paused) return;
+      onCustomError();
+    }, 10000);
+  }
+
+  function onCustomError() {
+    var ch = customPlayer.list[customPlayer.index];
+    if (!customPlayer.open || !ch) return;
+    if (customPlayer.retries < 1) {
+      customPlayer.retries++;
+      log('retry ' + ch.name);
+      attachCustomStream(ch.url);
+      return;
+    }
+    noty('UK IPTV: канал не відкрився — ' + ch.name);
+    showCustomInfo(true);
+  }
+
+  function playCustomIndex(index) {
+    var ch;
+    if (!customPlayer.list.length) return;
+    if (index < 0) index = customPlayer.list.length - 1;
+    if (index >= customPlayer.list.length) index = 0;
+    customPlayer.index = index;
+    customPlayer.retries = 0;
+    ch = customPlayer.list[index];
+    showCustomInfo(false);
+    attachCustomStream(ch.url);
+  }
+
+  function closeCustom() {
+    var root = document.getElementById('uk-iptv-player');
+    customPlayer.open = false;
+    destroyCustomMedia();
+    if (customPlayer.keyHandler) {
+      document.removeEventListener('keydown', customPlayer.keyHandler, true);
+      customPlayer.keyHandler = null;
+    }
+    if (root && root.parentNode) root.parentNode.removeChild(root);
+    try { Lampa.Controller.toggle('content'); } catch (e) {}
+  }
+
+  function bindCustomKeys() {
+    customPlayer.keyHandler = function (e) {
+      var code = e.keyCode || e.which;
+      if (!customPlayer.open) return;
+      if (code === 38 || code === 427 || code === 33) {
+        playCustomIndex(customPlayer.index - 1);
+        e.preventDefault();
+        e.stopPropagation();
+      } else if (code === 40 || code === 428 || code === 34) {
+        playCustomIndex(customPlayer.index + 1);
+        e.preventDefault();
+        e.stopPropagation();
+      } else if (code === 13) {
+        showCustomInfo(false);
+        e.preventDefault();
+        e.stopPropagation();
+      } else if (code === 8 || code === 27 || code === 461 || code === 10009) {
+        closeCustom();
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener('keydown', customPlayer.keyHandler, true);
+  }
+
+  function playCustom(ch, list) {
+    var root, video;
+    customPlayer.list = list && list.length ? list : [ch];
+    customPlayer.index = channelIndex(ch, customPlayer.list);
+    customPlayer.open = true;
+    root = document.getElementById('uk-iptv-player');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'uk-iptv-player';
+      root.className = 'uk-iptv-player';
+      root.innerHTML = '<video id="uk-iptv-video" playsinline autoplay></video><div id="uk-iptv-player-info" class="uk-iptv-player__info"></div>';
+      document.body.appendChild(root);
+      root.onclick = function () { showCustomInfo(false); };
+      video = document.getElementById('uk-iptv-video');
+      video.onerror = function () { onCustomError(); };
+    }
+    bindCustomKeys();
+    Lampa.Controller.add('uk_iptv_custom', {
+      toggle: function () {},
+      up: function () { playCustomIndex(customPlayer.index - 1); },
+      down: function () { playCustomIndex(customPlayer.index + 1); },
+      left: function () { playCustomIndex(customPlayer.index - 1); },
+      right: function () { playCustomIndex(customPlayer.index + 1); },
+      back: function () { closeCustom(); }
+    });
+    Lampa.Controller.toggle('uk_iptv_custom');
+    playCustomIndex(customPlayer.index);
+  }
+
   function playChannel(ch, list) {
+    var mode, channels;
     if (!ch || !ch.url) {
       noty('UK IPTV: немає адреси каналу');
       return;
     }
-    log('play ' + ch.name);
+    channels = list && list.length ? list : [ch];
+    mode = playerMode();
+    log('play ' + ch.name + ' mode=' + mode);
     try {
-      var playlist = (list || [ch]).map(function (item) {
-        return { title: item.name, url: item.url, tv: true };
-      });
-      if (Lampa.Player.runas && Lampa.Storage.field) {
-        try { Lampa.Player.runas(Lampa.Storage.field('player_iptv')); } catch (e0) {}
+      if (mode === 'custom' && !wantsExternalPlayer()) {
+        playCustom(ch, channels);
+        return;
       }
-      Lampa.Player.play({ title: ch.name, url: ch.url, tv: true });
-      if (Lampa.Player.playlist) Lampa.Player.playlist(playlist);
+      playLampaIptv(ch, channels);
+      if (mode === 'auto' && !wantsExternalPlayer()) watchLampaPlayback(ch, channels);
     } catch (e) {
       log('play fail ' + e.message);
-      noty('UK IPTV: не вдалося запустити ' + ch.name);
+      if (mode !== 'lampa') playCustom(ch, channels);
+      else noty('UK IPTV: не вдалося запустити ' + ch.name);
     }
   }
 
@@ -2956,6 +3305,13 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
       '.uk-iptv__empty,.uk-iptv__error{padding:2em 1em;opacity:0.8;}' +
       '.uk-iptv__retry{display:inline-block;margin-top:0.8em;padding:0.5em 0.9em;border-radius:0.4em;background:rgba(255,255,255,0.1);}' +
       '.uk-iptv__retry.focus{background:#fff;color:#111;}' +
+      '.uk-iptv-player{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;background:#000;}' +
+      '.uk-iptv-player video{width:100%;height:100%;object-fit:contain;background:#000;}' +
+      '.uk-iptv-player__info{position:absolute;left:1.2em;right:1.2em;bottom:1.2em;display:none;align-items:center;padding:0.8em 1em;border-radius:0.6em;background:rgba(0,0,0,0.72);color:#fff;}' +
+      '.uk-iptv-player__info.show{display:-webkit-box;display:flex;}' +
+      '.uk-iptv-player__info img{height:3.2em;margin-right:0.8em;}' +
+      '.uk-iptv-player__info b{display:block;font-size:1.2em;}' +
+      '.uk-iptv-player__info span{display:block;margin-top:0.25em;opacity:0.8;}' +
       '@media (max-width:900px){.uk-iptv__card{width:31.5%;}}' +
       '@media (max-width:620px){.uk-iptv__card{width:48%;}}';
     var style = document.createElement('style');
@@ -3224,6 +3580,20 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
     });
     Lampa.SettingsApi.addParam({
       component: COMPONENT,
+      param: {
+        name: 'uk_iptv_player',
+        type: 'select',
+        values: {
+          auto: 'Авто',
+          lampa: 'Вбудований Lampa',
+          custom: 'Власний (hls.js)'
+        },
+        default: 'auto'
+      },
+      field: { name: 'Плеєр', description: 'Авто — плеєр Lampa, якщо потік не пішов — власний hls.js' }
+    });
+    Lampa.SettingsApi.addParam({
+      component: COMPONENT,
       param: { name: 'uk_iptv_debug', type: 'trigger', default: false },
       field: { name: 'Debug у UK Diag' }
     });
@@ -3257,9 +3627,13 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
   } catch (e) {}
 
   function start() {
-    migratePlaylists();
-    try { Lampa.Component.add(COMPONENT, Component); } catch (e) { log('component fail ' + e.message); }
+    try { Lampa.Component.add(COMPONENT, Component); } catch (e2) { log('component fail ' + e2.message); }
     addSettings();
+    migratePlaylists();
+    try {
+      var mode = Lampa.Storage.get('uk_iptv_player', 'auto');
+      if (['auto', 'lampa', 'custom'].indexOf(String(mode)) < 0) Lampa.Storage.set('uk_iptv_player', 'auto');
+    } catch (e) {}
     addMenu();
     log('started ' + VERSION);
   }
