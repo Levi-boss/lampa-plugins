@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.4.3 — всі UK-плагіни в одному файлі
+ * uk-pack v1.4.4 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.4.3';
+  var VERSION = '1.4.4';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -1793,7 +1793,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
 
   function handle(e) {
     var render = e.object && e.object.activity ? e.object.activity.render() : null;
-    var movie = (e.object && e.object.movie) || e.movie || {};
+    var movie = (e.data && e.data.movie) || (e.object && e.object.movie) || e.movie || {};
     var method = (e.object && e.object.method) || movie.media_type || '';
     if (method !== 'movie' && method !== 'tv') {
       method = (movie.original_name || movie.first_air_date) ? 'tv' : 'movie';
@@ -2004,7 +2004,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_trailer')) {
 
   function handle(e) {
     var render = e.object && e.object.activity ? e.object.activity.render() : null;
-    var movie = (e.object && e.object.movie) || e.movie || {};
+    var movie = (e.data && e.data.movie) || (e.object && e.object.movie) || e.movie || {};
     var method = (e.object && e.object.method) || movie.media_type || '';
     if (method !== 'movie' && method !== 'tv') {
       method = (movie.original_name || movie.first_air_date) ? 'tv' : 'movie';
