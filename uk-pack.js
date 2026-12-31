@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.1.0 — всі UK-плагіни в одному файлі
+ * uk-pack v1.1.1 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.1.1';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -49,19 +49,42 @@
     });
   }
 
+
+  function openPack() {
+    if (!Lampa.Select || !Lampa.Controller) {
+      if (Lampa.Noty) Lampa.Noty.show('UK Pack: Налаштування → UK Pack');
+      return;
+    }
+    var previous = Lampa.Controller.enabled().name;
+    var items = MODULES.map(function (m) {
+      return {
+        title: (enabled(m.setting) ? '✅ ' : '❌ ') + m.label,
+        subtitle: 'Натисни, щоб ' + (enabled(m.setting) ? 'вимкнути' : 'увімкнути') + '. Діє після перезапуску Lampa',
+        module: m
+      };
+    });
+    items.push({ title: 'Закрити' });
+    Lampa.Select.show({
+      title: 'UK Pack — модулі',
+      items: items,
+      onSelect: function (item) {
+        Lampa.Controller.toggle(previous);
+        if (item.module) {
+          Lampa.Storage.set(item.module.setting, !enabled(item.module.setting));
+          if (Lampa.Noty) Lampa.Noty.show(item.module.label + ': ' + (enabled(item.module.setting) ? 'увімкнено' : 'вимкнено') + '. Перезапусти Lampa');
+          setTimeout(openPack, 50);
+        }
+      },
+      onBack: function () { Lampa.Controller.toggle(previous); }
+    });
+  }
+
   function addMenu() {
     if (!Lampa.Menu || !Lampa.Menu.addButton) return;
     Lampa.Menu.addButton(
       '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
       'UK Pack',
-      function () {
-        try {
-          if (Lampa.Settings && Lampa.Settings.open) Lampa.Settings.open('uk_pack');
-          else if (Lampa.Activity) Lampa.Activity.push({ title: 'UK Pack', component: 'settings', page: 1 });
-        } catch (e) {
-          if (Lampa.Noty) Lampa.Noty.show('UK Pack: відкрий Налаштування → UK Pack');
-        }
-      }
+      function () { openPack(); }
     );
   }
 
