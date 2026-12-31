@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.7.2 — всі UK-плагіни в одному файлі
+ * uk-pack v1.7.3 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.7.2';
+  var VERSION = '1.7.3';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -2440,9 +2440,9 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
     try {
       if (Lampa.Menu && Lampa.Menu.addButton) {
         Lampa.Menu.addButton(
-          '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="6" width="18" height="13" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 2l4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+          '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 5h16v12H4zM8 21h8" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
           'UK IPTV',
-          openIptv
+          function () { try { openIptv(); } catch (e) { log('open fail ' + e.message); } }
         );
       }
     } catch (e) { log('menu fail ' + e.message); }
