@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.9.0 — всі UK-плагіни в одному файлі
+ * uk-pack v1.10.0 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue,
  * Rating, Trailer, Speed, Remote, IPTV.
@@ -14,13 +14,15 @@
  * uk_iptv_playlists збережено рядок адрес.
  * v1.9.0 — UK IPTV запускає канали через IPTV-плеєр Lampa
  * і має власний запасний плеєр на hls.js.
+ * v1.10.0 — рядок UK IPTV на головній і одноразове
+ * заповнення обраного: Прямий, Перший, 5 канал.
  */
 (function () {
   'use strict';
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.9.0';
+  var VERSION = '1.10.0';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -2325,7 +2327,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_remote')) {
 /* ===== модуль UK IPTV — власний IPTV без CUB ===== */
 if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
 /**
- * iptv v1.9.0 — UK IPTV: вкладки категорій, картки каналів, EPG, плеєр
+ * iptv v1.10.0 — UK IPTV: вкладки категорій, картки каналів, EPG, плеєр, рядок на головній
  *
  * Типовий плейлист: https://levi-boss.github.io/lampa-plugins/ua.m3u
  * Телепрограма: url-tvg з плейлиста або epg.xml.gz
@@ -2336,13 +2338,16 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
   if (window.plugin_uk_iptv_ready) return;
   window.plugin_uk_iptv_ready = true;
 
-  var VERSION = '1.9.0';
+  var VERSION = '1.10.0';
   var COMPONENT = 'uk_iptv';
   var DEFAULT_PLAYLIST = 'https://levi-boss.github.io/lampa-plugins/ua.m3u';
   var DEFAULT_EPG = 'https://levi-boss.github.io/lampa-plugins/epg.xml.gz';
   var CACHE_KEY = 'uk_iptv_cache_v2';
   var FAV_KEY = 'uk_iptv_favorites';
   var LAST_CAT_KEY = 'uk_iptv_last_cat';
+  var FAV_SEED_KEY = 'uk_iptv_fav_seeded_v1';
+  var HOME_ROW_NAME = 'uk_iptv_home';
+  var HOME_LIMIT = 20;
   var PLAYLIST_TTL = 6 * 60 * 60 * 1000;
   var EPG_TTL = 3 * 60 * 60 * 1000;
   var STYLE_ID = 'uk-iptv-style';
@@ -2404,6 +2409,14 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
   }
 
   function playlistUrls() {
+    var forced = '';
+    try {
+      if (typeof window.UK_IPTV_FORCE_PLAYLIST === 'string') forced = window.UK_IPTV_FORCE_PLAYLIST;
+    } catch (e0) { forced = ''; }
+    forced = String(forced || '').replace(/^\s+|\s+$/g, '');
+    if (forced && forced !== 'undefined' && forced !== 'null') {
+      return forced.split(',').map(function (s) { return String(s || '').replace(/^\s+|\s+$/g, ''); }).filter(function (s) { return !!s; });
+    }
     migratePlaylists();
     var v = String(setting('uk_iptv_playlists', '') || '');
     if (!v || v === 'undefined' || v === 'null' || isLegacyPlaylist(v)) v = DEFAULT_PLAYLIST;
@@ -2847,6 +2860,55 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
     state.loadedAt = Date.now();
     if (headerEpg) state.epgUrl = headerEpg;
     if (!state.epgUrl) state.epgUrl = DEFAULT_EPG;
+    seedFavorites();
+  }
+
+  function favSeeded() {
+    try {
+      var v = Lampa.Storage.get(FAV_SEED_KEY, false);
+      return v === true || v === 'true' || v === 1 || v === '1';
+    } catch (e) { return false; }
+  }
+
+  function findSeedChannel(aliases) {
+    var i, j, ch, names, alias;
+    for (j = 0; j < aliases.length; j++) {
+      alias = normalizeName(aliases[j]);
+      if (!alias) continue;
+      for (i = 0; i < state.channels.length; i++) {
+        ch = state.channels[i];
+        names = [normalizeName(ch.name), normalizeName(ch.tvgName)];
+        if (names[0] === alias || names[1] === alias) return ch;
+      }
+    }
+    return null;
+  }
+
+  function seedFavorites() {
+    var groups, found, list, key, i, added;
+    if (favSeeded() || !state.channels.length) return;
+    groups = [
+      ['Прямий'],
+      ['Суспільне Перший', 'Перший', 'UA: Перший', 'UA Перший'],
+      ['5 канал', '5 Kanal', '5 Канал']
+    ];
+    found = [];
+    for (i = 0; i < groups.length; i++) {
+      var ch = findSeedChannel(groups[i]);
+      if (ch) found.push(ch);
+    }
+    if (!found.length) return;
+    list = loadFavorites().slice();
+    added = 0;
+    for (i = 0; i < found.length; i++) {
+      key = channelKey(found[i]);
+      if (!key || list.indexOf(key) >= 0) continue;
+      list.push(key);
+      added++;
+    }
+    if (added) saveFavorites(list);
+    try { Lampa.Storage.set(FAV_SEED_KEY, true); } catch (e) {}
+    log('favorites seeded ' + found.length);
   }
 
   function loadPlaylists(force, done) {
@@ -3312,6 +3374,9 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
       '.uk-iptv-player__info img{height:3.2em;margin-right:0.8em;}' +
       '.uk-iptv-player__info b{display:block;font-size:1.2em;}' +
       '.uk-iptv-player__info span{display:block;margin-top:0.25em;opacity:0.8;}' +
+      '.uk-iptv-home__logo{display:-webkit-box;display:flex;-webkit-box-align:center;align-items:center;-webkit-box-pack:center;justify-content:center;background:rgba(255,255,255,0.06);}' +
+      '.uk-iptv-home__logo img{max-width:78%;max-height:78%;object-fit:contain;}' +
+      '.uk-iptv-home__fallback{font-size:1.4em;font-weight:700;opacity:0.75;}' +
       '@media (max-width:900px){.uk-iptv__card{width:31.5%;}}' +
       '@media (max-width:620px){.uk-iptv__card{width:48%;}}';
     var style = document.createElement('style');
@@ -3561,6 +3626,372 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
     }
   }
 
+  function homeRowEnabled() {
+    var v = setting('uk_iptv_home_row', true);
+    return !(v === false || v === 'false' || v === 0 || v === '0');
+  }
+
+  function homeRowPos() {
+    var n = parseInt(setting('uk_iptv_home_pos', '3'), 10);
+    if (!(n >= 1 && n <= 8)) n = 3;
+    return n;
+  }
+
+  function newsGroupName() {
+    var i, g;
+    for (i = 0; i < state.groups.length; i++) {
+      if (state.groups[i] === 'Новини (без марафону)') return state.groups[i];
+    }
+    for (i = 0; i < state.groups.length; i++) {
+      g = state.groups[i];
+      if (g === 'Новини') return g;
+    }
+    return '';
+  }
+
+  function homeChannels() {
+    var list = [];
+    var seen = {};
+    var favs = loadFavorites();
+    var news = newsGroupName();
+    var i, j, key;
+    function add(channel) {
+      key = channelKey(channel);
+      if (!channel || !channel.url || seen[key] || list.length >= HOME_LIMIT) return;
+      seen[key] = true;
+      list.push(channel);
+    }
+    for (i = 0; i < favs.length; i++) {
+      for (j = 0; j < state.channels.length; j++) {
+        if (channelKey(state.channels[j]) === favs[i]) add(state.channels[j]);
+      }
+    }
+    if (news) {
+      for (i = 0; i < state.channels.length; i++) {
+        if ((state.channels[i].group || '') === news) add(state.channels[i]);
+      }
+    }
+    return list;
+  }
+
+  function HomeCard(data, list) {
+    var self = this;
+    this.data = data;
+    this.create = function () {
+      var ch = data.uk_channel;
+      var label = data.title || '';
+      var logoHtml;
+      if (ch && ch.logo) logoHtml = '<img src="' + escapeHtml(ch.logo) + '" alt="">';
+      else logoHtml = '<div class="uk-iptv-home__fallback">' + escapeHtml(String(label || '?').slice(0, 2)) + '</div>';
+      self.html = $('<div class="card selector uk-iptv-home-card"><div class="card__view uk-iptv-home__logo">' + logoHtml + '</div><div class="card__title">' + escapeHtml(label) + '</div><div class="card__age">' + escapeHtml(data.epg_title || '') + '</div></div>');
+      self.html.find('img').on('error', function () {
+        self.html.find('.uk-iptv-home__logo').html('<div class="uk-iptv-home__fallback">' + escapeHtml(String(label || '?').slice(0, 2)) + '</div>');
+      });
+      self.html.on('hover:enter', function () {
+        if (data.uk_all) openIptv();
+        else if (ch) playChannel(ch, list);
+      });
+    };
+    this.render = function () { return self.html; };
+    this.use = function () {};
+    this.emit = function () {};
+    this.destroy = function () {
+      if (self.html) self.html.remove();
+    };
+  }
+
+  function homeEnter(data, channels) {
+    if (data.uk_all) openIptv();
+    else if (data.uk_channel) playChannel(data.uk_channel, channels);
+  }
+
+  function homeResults() {
+    var channels = homeChannels();
+    var results = [];
+    var i, prog;
+    if (!channels.length) return results;
+    function bind(item) {
+      item.params = {
+        emit: {
+          onlyEnter: function () { homeEnter(item, channels); },
+          onCreate: function () {
+            try {
+              if (this.html) this.html.addClass('uk-iptv-home-card');
+              if (item.epg_title && this.html) this.html.find('.card__age').text(item.epg_title);
+            } catch (e) {}
+          }
+        }
+      };
+      if (!Lampa.Card) {
+        item.params.createInstance = function (data) { return new HomeCard(data, channels); };
+      }
+      return item;
+    }
+    for (i = 0; i < channels.length; i++) {
+      prog = currentProgram(channels[i]);
+      results.push(bind({
+        title: channels[i].name,
+        poster: channels[i].logo || '',
+        img: channels[i].logo || '',
+        epg_title: prog ? prog.title : '',
+        uk_channel: channels[i]
+      }));
+    }
+    results.push(bind({
+      title: 'Усі канали →',
+      poster: '',
+      uk_all: true
+    }));
+    return results;
+  }
+
+  function refreshHomeEpg() {
+    var cards, i, j, title, ch, prog;
+    try {
+      cards = document.querySelectorAll('.uk-iptv-home-card');
+      if (!cards.length || !state.channels.length) return;
+      for (i = 0; i < cards.length; i++) {
+        title = cards[i].querySelector('.card__title');
+        if (!title) continue;
+        ch = null;
+        for (j = 0; j < state.channels.length; j++) {
+          if (state.channels[j].name === title.textContent) { ch = state.channels[j]; break; }
+        }
+        if (!ch) continue;
+        prog = currentProgram(ch);
+        if (prog && cards[i].querySelector('.card__age')) cards[i].querySelector('.card__age').textContent = prog.title;
+      }
+    } catch (e) {}
+  }
+
+  function ensureHomeData(done) {
+    var cache = readCache();
+    var same = cache && cache.urls === playlistUrls().join(',');
+    if (state.channels.length && same) {
+      seedFavorites();
+      done(null);
+      if (!state.epgAt) loadEpg(false, function () { refreshHomeEpg(); });
+      return;
+    }
+    loadPlaylists(false, function (err) {
+      if (err) return done(err);
+      seedFavorites();
+      done(null);
+      loadEpg(false, function () { refreshHomeEpg(); });
+    });
+  }
+
+  var homeRowRegistered = false;
+  var homeRowObject = null;
+
+  function placeHomeRow() {
+    var pos, lines, row, visible, target, i, title;
+    if (!homeRowEnabled()) return;
+    pos = homeRowPos();
+    lines = document.querySelectorAll('.items-line');
+    visible = [];
+    row = null;
+    for (i = 0; i < lines.length; i++) {
+      title = lines[i].querySelector('.items-line__title');
+      if (!title || !lines[i].offsetParent && lines[i].style.display === 'none') continue;
+      visible.push(lines[i]);
+      if (String(title.textContent || '').indexOf('UK IPTV') >= 0) row = lines[i];
+    }
+    if (!row || !row.parentNode || visible.length < 1) return;
+    target = visible[pos - 1] || null;
+    if (target && target !== row) row.parentNode.insertBefore(row, target);
+  }
+
+  function schedulePlaceHomeRow() {
+    setTimeout(placeHomeRow, 250);
+    setTimeout(placeHomeRow, 1000);
+    setTimeout(placeHomeRow, 2200);
+  }
+
+  function removeHomeRow() {
+    var lines, i, title;
+    try {
+      if (homeRowObject && Lampa.ContentRows && Lampa.ContentRows.remove) Lampa.ContentRows.remove(homeRowObject);
+    } catch (e) {}
+    homeRowRegistered = false;
+    try {
+      lines = document.querySelectorAll('.items-line');
+      for (i = 0; i < lines.length; i++) {
+        title = lines[i].querySelector('.items-line__title');
+        if (title && String(title.textContent || '').indexOf('UK IPTV') >= 0 && lines[i].parentNode) {
+          lines[i].parentNode.removeChild(lines[i]);
+        }
+      }
+    } catch (e2) {}
+  }
+
+  function injectFallbackRow() {
+    var host = document.querySelector('.activity--active .scroll__body') || document.querySelector('.activity--active .scroll__content') || document.querySelector('.activity--active');
+    if (!host || host.querySelector('.uk-iptv-home-line')) return;
+    ensureHomeData(function (err) {
+      var results, line, body, channels, i, card;
+      if (err || !homeRowEnabled()) return;
+      channels = homeChannels();
+      results = homeResults();
+      if (!results.length) return;
+      line = document.createElement('div');
+      line.className = 'items-line uk-iptv-home-line';
+      line.innerHTML = '<div class="items-line__head"><div class="items-line__title">📺 UK IPTV</div></div><div class="items-line__body uk-iptv-home__body"></div>';
+      body = line.querySelector('.uk-iptv-home__body');
+      for (i = 0; i < results.length; i++) {
+        card = new HomeCard(results[i], channels);
+        card.create();
+        body.appendChild(card.render()[0]);
+      }
+      if (host.children.length >= homeRowPos() - 1) host.insertBefore(line, host.children[homeRowPos() - 1]);
+      else host.appendChild(line);
+    });
+  }
+
+  function focusHomeCard(card) {
+    var cards, i;
+    if (!card) return;
+    cards = document.querySelectorAll('.uk-iptv-home-card');
+    for (i = 0; i < cards.length; i++) cards[i].classList.remove('focus');
+    card.classList.add('focus');
+    try { card.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {
+      try { card.scrollIntoView(false); } catch (e2) {}
+    }
+  }
+
+  function bindHomeKeys() {
+    if (window.uk_iptv_home_keys) return;
+    window.uk_iptv_home_keys = true;
+    document.addEventListener('keydown', function (e) {
+      var code = e.keyCode || e.which;
+      var row = document.querySelector('.uk-iptv-home-line');
+      if (!row) {
+        var lines = document.querySelectorAll('.items-line');
+        var li, title;
+        for (li = 0; li < lines.length; li++) {
+          title = lines[li].querySelector('.items-line__title');
+          if (title && String(title.textContent || '').indexOf('UK IPTV') >= 0) { row = lines[li]; break; }
+        }
+      }
+      var focus, cards, idx, line, prev, next, target;
+      if (!row || !homeRowEnabled()) return;
+      focus = document.querySelector('.focus');
+      cards = Array.prototype.slice.call(row.querySelectorAll('.uk-iptv-home-card'));
+      if (!cards.length) return;
+      idx = cards.indexOf(focus);
+      if (idx >= 0 && !row.classList.contains('uk-iptv-home-line') && (code === 37 || code === 39 || code === 13 || code === 38 || code === 40)) return;
+      if (idx >= 0) {
+        if (code === 39) target = cards[Math.min(cards.length - 1, idx + 1)];
+        else if (code === 37) target = cards[Math.max(0, idx - 1)];
+        else if (code === 13) {
+          focus.dispatchEvent(new Event('hover:enter'));
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        } else if ((code === 38 || code === 40) && row.classList.contains('uk-iptv-home-line')) {
+          prev = row.previousElementSibling;
+          next = row.nextElementSibling;
+          target = null;
+          if (code === 38 && prev) target = prev.querySelector('.selector, .card');
+          if (code === 40 && next) target = next.querySelector('.selector, .card');
+          if (target) {
+            cards[idx].classList.remove('focus');
+            target.classList.add('focus');
+            try { Lampa.Controller.toggle('content'); } catch (e3) {}
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        } else return;
+        if (target) focusHomeCard(target);
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if ((code !== 40 && code !== 38) || !row.classList.contains('uk-iptv-home-line')) return;
+      line = focus && focus.closest ? focus.closest('.items-line') : null;
+      if (!line) return;
+      if (code === 40 && line.nextElementSibling === row) target = cards[0];
+      if (code === 38 && line.previousElementSibling === row) target = cards[0];
+      if (!target) return;
+      if (focus) focus.classList.remove('focus');
+      focusHomeCard(target);
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+  }
+
+  var homeFallbackBound = false;
+  function bindHomeFallback() {
+    if (homeFallbackBound || !Lampa.Listener) return;
+    homeFallbackBound = true;
+    Lampa.Listener.follow('activity', function (e) {
+      try {
+        if (!e || e.component !== 'main') return;
+        if (e.type !== 'start' && e.type !== 'complite' && e.type !== 'archive') return;
+        if (!homeRowEnabled()) {
+          removeHomeRow();
+          return;
+        }
+        schedulePlaceHomeRow();
+        setTimeout(function () {
+          var hasRow = Array.prototype.some.call(document.querySelectorAll('.items-line__title'), function (node) {
+            return String(node.textContent || '').indexOf('UK IPTV') >= 0;
+          });
+          if (!hasRow) injectFallbackRow();
+          else placeHomeRow();
+        }, 1600);
+      } catch (err) { log('home fallback ' + err.message); }
+    });
+  }
+
+  function registerHomeRow() {
+    if (!homeRowEnabled()) {
+      removeHomeRow();
+      return;
+    }
+    if (Lampa.ContentRows && Lampa.ContentRows.add) {
+      if (!homeRowRegistered) {
+        homeRowObject = {
+          name: HOME_ROW_NAME,
+          title: '📺 UK IPTV',
+          index: homeRowPos() - 1,
+          screen: ['main'],
+          call: function () {
+            if (!homeRowEnabled()) return;
+            if (homeRowObject) homeRowObject.index = homeRowPos() - 1;
+            return function (callback) {
+              ensureHomeData(function (err) {
+                var results;
+                if (err || !homeRowEnabled()) return callback();
+                results = homeResults();
+                if (!results.length) return callback();
+                callback({ title: '📺 UK IPTV', results: results });
+                schedulePlaceHomeRow();
+              });
+            };
+          }
+        };
+        try {
+          Lampa.ContentRows.add(homeRowObject);
+          homeRowRegistered = true;
+        } catch (e) { log('content row fail ' + e.message); }
+      } else if (homeRowObject) {
+        homeRowObject.index = homeRowPos() - 1;
+      }
+    }
+    bindHomeFallback();
+  }
+
+  function addHomeStyles() {
+    if (document.getElementById('uk-iptv-home-style')) return;
+    var style = document.createElement('style');
+    style.id = 'uk-iptv-home-style';
+    style.type = 'text/css';
+    style.appendChild(document.createTextNode('.uk-iptv-home__body{display:-webkit-box;display:flex;overflow-x:auto;padding:0.4em 0 0.8em;}.uk-iptv-home-line .uk-iptv-home-card{width:9.2em;margin-right:0.7em;flex:0 0 auto;}.uk-iptv-home-line .uk-iptv-home__logo{height:5.4em;border-radius:0.4em;background:rgba(255,255,255,0.08);}.uk-iptv-home-line .card__title{margin-top:0.35em;}'));
+    document.head.appendChild(style);
+  }
+
   function addSettings() {
     if (!Lampa.SettingsApi || !Lampa.SettingsApi.addComponent) return;
     Lampa.SettingsApi.addComponent({
@@ -3591,6 +4022,30 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
         default: 'auto'
       },
       field: { name: 'Плеєр', description: 'Авто — плеєр Lampa, якщо потік не пішов — власний hls.js' }
+    });
+    Lampa.SettingsApi.addParam({
+      component: COMPONENT,
+      param: { name: 'uk_iptv_home_row', type: 'trigger', default: true },
+      field: { name: 'Показувати рядок на головній', description: 'Горизонтальний рядок UK IPTV на головному екрані' }
+    });
+    Lampa.SettingsApi.addParam({
+      component: COMPONENT,
+      param: {
+        name: 'uk_iptv_home_pos',
+        type: 'select',
+        values: {
+          '1': '1',
+          '2': '2',
+          '3': '3',
+          '4': '4',
+          '5': '5',
+          '6': '6',
+          '7': '7',
+          '8': '8'
+        },
+        default: '3'
+      },
+      field: { name: 'Позиція рядка на головній', description: '3 — третій рядок, після двох перших' }
     });
     Lampa.SettingsApi.addParam({
       component: COMPONENT,
@@ -3634,6 +4089,46 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
       var mode = Lampa.Storage.get('uk_iptv_player', 'auto');
       if (['auto', 'lampa', 'custom'].indexOf(String(mode)) < 0) Lampa.Storage.set('uk_iptv_player', 'auto');
     } catch (e) {}
+    try {
+      var pos = String(Lampa.Storage.get('uk_iptv_home_pos', '3'));
+      if (['1', '2', '3', '4', '5', '6', '7', '8'].indexOf(pos) < 0) Lampa.Storage.set('uk_iptv_home_pos', '3');
+    } catch (ePos) {}
+    addHomeStyles();
+    bindHomeKeys();
+    registerHomeRow();
+    loadPlaylists(false, function () {});
+    [800, 1800, 3200, 5000, 7500].forEach(function (delay) {
+      setTimeout(function () {
+        try {
+          var active = Lampa.Activity.active();
+          var hasRow = Array.prototype.some.call(document.querySelectorAll('.items-line__title'), function (node) {
+            return String(node.textContent || '').indexOf('UK IPTV') >= 0;
+          });
+          if (!homeRowEnabled()) return;
+          if (active && active.component === 'main' && !hasRow) injectFallbackRow();
+          else if (hasRow) placeHomeRow();
+        } catch (eInject) {}
+      }, delay);
+    });
+    try {
+      if (Lampa.Settings && Lampa.Settings.listener) {
+        Lampa.Settings.listener.follow('close', function () {
+          try {
+            if (!homeRowEnabled()) removeHomeRow();
+            else {
+              registerHomeRow();
+              setTimeout(function () {
+                var hasRow = Array.prototype.some.call(document.querySelectorAll('.items-line__title'), function (node) {
+                  return String(node.textContent || '').indexOf('UK IPTV') >= 0;
+                });
+                if (homeRowEnabled() && !hasRow) injectFallbackRow();
+                else placeHomeRow();
+              }, 500);
+            }
+          } catch (eClose) {}
+        });
+      }
+    } catch (eSet) {}
     addMenu();
     log('started ' + VERSION);
   }
