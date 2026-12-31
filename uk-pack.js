@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.4.4 — всі UK-плагіни в одному файлі
+ * uk-pack v1.5.0 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.4.4';
+  var VERSION = '1.5.0';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -1773,6 +1773,28 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
     return '⭐ TMDB ' + avg.toFixed(1) + ' · ' + formatVotes(votes) + ' голосів';
   }
 
+
+  function fetchKp(apiKey, imdbId, done) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', 'https://kinopoiskapiunofficial.tech/api/v2.2/films?imdbId=' + encodeURIComponent(imdbId), true);
+    xhr.setRequestHeader('X-API-KEY', apiKey);
+    xhr.timeout = 15000;
+    xhr.onload = function () {
+      if (xhr.status < 200 || xhr.status >= 300) return done('');
+      try {
+        var data = JSON.parse(xhr.responseText);
+        var film = data && data.items && data.items[0];
+        if (film && film.ratingKinopoisk) {
+          return done('Кінопошук ' + Number(film.ratingKinopoisk).toFixed(1) +
+            (film.ratingImdb ? ' · IMDb ' + Number(film.ratingImdb).toFixed(1) : ''));
+        }
+      } catch (e) {}
+      done('');
+    };
+    xhr.onerror = xhr.ontimeout = function () { done(''); };
+    xhr.send();
+  }
+
   function insert(render, text) {
     if (!text) return;
     var anchors = ['.uk-badge', '.full-descr__text', '.full-start-new__descr', '.full-start__descr', '.full-descr', '.full-start-new__details', '.full-start__details', '.full-start-new', '.full-start'];
@@ -1814,7 +1836,7 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
     if (INFLIGHT[key]) return;
     INFLIGHT[key] = true;
 
-    var url = Lampa.TMDB.api(method + '/' + id);
+    var url = Lampa.TMDB.api(method + '/' + id) + '?append_to_response=external_ids';
     if (url.indexOf('api_key=') === -1) {
       url += (url.indexOf('?') === -1 ? '?' : '&') + 'api_key=' + Lampa.TMDB.key();
     }
@@ -1827,9 +1849,20 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
       try {
         var data = JSON.parse(xhr.responseText);
         var text = buildText(data);
-        cachePut(key, { text: text, at: Date.now() });
-        debug('rating', key, text || '(none)');
-        insert(render, text);
+        var imdbId = (data.external_ids && data.external_ids.imdb_id) || data.imdb_id || '';
+        var kpKey = String(setting('uk_rating_kp_key', '') || '').trim();
+        if (kpKey && imdbId) {
+          fetchKp(kpKey, imdbId, function (kpText) {
+            var full = text + (kpText ? ' · ' + kpText : '');
+            cachePut(key, { text: full, at: Date.now() });
+            debug('rating', key, full || '(none)');
+            insert(render, full);
+          });
+        } else {
+          cachePut(key, { text: text, at: Date.now() });
+          debug('rating', key, text || '(none)');
+          insert(render, text);
+        }
       } catch (err) {}
     };
     xhr.onerror = xhr.ontimeout = function () { delete INFLIGHT[key]; };
@@ -1842,6 +1875,11 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
       component: 'uk_rating',
       name: 'UK Rating',
       icon: '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8L12 2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
+    });
+    Lampa.SettingsApi.addParam({
+      component: 'uk_rating',
+      param: { name: 'uk_rating_kp_key', type: 'input', values: '', placeholder: 'Ключ kinopoiskapiunofficial', default: '' },
+      field: { name: 'Ключ Кінопошуку', description: 'kinopoiskapiunofficial.tech — рейтинг Кінопошуку й IMDb на картці' }
     });
     Lampa.SettingsApi.addParam({
       component: 'uk_rating',
