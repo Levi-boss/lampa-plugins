@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.7.0 — всі UK-плагіни в одному файлі
+ * uk-pack v1.7.1 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.7.0';
+  var VERSION = '1.7.1';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -2446,6 +2446,23 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_iptv')) {
       }
     } catch (e) { log('menu fail ' + e.message); }
   }
+
+
+  // прибрати чужий IPTV від CUB зі списку плагінів
+  try {
+    var plugins = Lampa.Storage.get('plugins', '[]');
+    if (typeof plugins === 'string') plugins = JSON.parse(plugins);
+    var before = plugins.length;
+    plugins = plugins.filter(function (pl) {
+      var u = String((pl && (pl.url || pl.link)) || '');
+      var n = String((pl && pl.name) || '');
+      return !(/iptv/i.test(u) && /cub/i.test(u)) && !(/^iptv$/i.test(n) && /cub/i.test(u));
+    });
+    if (plugins.length !== before) {
+      Lampa.Storage.set('plugins', JSON.stringify(plugins));
+      log('removed cub iptv plugins: ' + (before - plugins.length));
+    }
+  } catch (e) {}
 
   function start() {
     addSettings();
