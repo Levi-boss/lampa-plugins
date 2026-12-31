@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.6.0 — всі UK-плагіни в одному файлі
+ * uk-pack v1.6.1 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue.
  * Кожен вмикається окремою галочкою в налаштуваннях "UK Pack"
@@ -12,7 +12,7 @@
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.6.0';
+  var VERSION = '1.6.1';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
@@ -1781,10 +1781,12 @@ if (window.UkPack && window.UkPack.enabled('uk_pack_rating')) {
     xhr.setRequestHeader('X-API-KEY', apiKey);
     xhr.timeout = 15000;
     xhr.onload = function () {
+      debug('kp status', xhr.status, imdbId);
       if (xhr.status < 200 || xhr.status >= 300) return done('');
       try {
         var data = JSON.parse(xhr.responseText);
         var film = data && data.items && data.items[0];
+        debug('kp film', film ? (film.ratingKinopoisk + '/' + film.ratingImdb) : 'none');
         if (film && film.ratingKinopoisk) {
           return done('Кінопошук ' + Number(film.ratingKinopoisk).toFixed(1) +
             (film.ratingImdb ? ' · IMDb ' + Number(film.ratingImdb).toFixed(1) : ''));
