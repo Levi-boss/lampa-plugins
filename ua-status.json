@@ -1,14 +1,14 @@
 {
-  "updated_at": "2026-12-31T20:26:25Z",
-  "working_channels": 52,
-  "full_channels": 82,
+  "updated_at": "2027-01-01T12:59:34Z",
+  "working_channels": 54,
+  "full_channels": 80,
   "unique_channels": 137,
-  "streams_checked": 245,
-  "streams_working": 78,
+  "streams_checked": 246,
+  "streams_working": 81,
   "epg": {
-    "mapped_channels": 31,
-    "playlist_channels": 52,
-    "programmes": 3303,
+    "mapped_channels": 32,
+    "playlist_channels": 54,
+    "programmes": 3386,
     "sources_ok": [
       "epgshare-ua1",
       "iptvx",
@@ -25,7 +25,7 @@
     {
       "id": "iptv-org-ua-raw",
       "ok": true,
-      "entries": 152
+      "entries": 153
     },
     {
       "id": "iptv-org-ua-gitlab",
@@ -40,7 +40,7 @@
     {
       "id": "iptv-org-streams-json",
       "ok": true,
-      "entries": 157
+      "entries": 158
     },
     {
       "id": "free-tv-ukraine",

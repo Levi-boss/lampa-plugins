@@ -1,18 +1,18 @@
 UA IPTV status
-Updated: 2026-12-31T20:26:25Z
-Working channels: 52
-Full channels (incl. geo-blocked / unstable): 82
-Streams checked: 245
-Streams working: 78
-EPG mapped channels: 31 / 52
-EPG programmes: 3303
+Updated: 2027-01-01T12:59:34Z
+Working channels: 54
+Full channels (incl. geo-blocked / unstable): 80
+Streams checked: 246
+Streams working: 81
+EPG mapped channels: 32 / 54
+EPG programmes: 3386
 
 Sources:
 - iptv-org-ua: 153 entries
-- iptv-org-ua-raw: 152 entries
+- iptv-org-ua-raw: 153 entries
 - iptv-org-ua-gitlab: 156 entries
 - iptv-org-ukr: 128 entries
-- iptv-org-streams-json: 157 entries
+- iptv-org-streams-json: 158 entries
 - free-tv-ukraine: 37 entries
 - free-epg-de-ua: 136 entries
 - dearbulut-ua: 135 entries
