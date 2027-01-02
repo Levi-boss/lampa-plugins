@@ -1,0 +1,13 @@
+web/config.json
+web/dist/
+android/.gradle/
+android/build/
+android/**/build/
+android/local.properties
+android/kids-app/src/main/assets/
+setup-tool/platform-tools/
+setup-tool/logs/
+setup-tool/backups/
+*.apk
+*.ap_
+.idea/

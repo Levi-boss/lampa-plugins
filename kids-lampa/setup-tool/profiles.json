@@ -1,0 +1,93 @@
+{
+  "never_disable": [
+    "com.amazon.firelauncher",
+    "com.android.settings",
+    "com.android.systemui",
+    "com.amazon.webview.chromium",
+    "com.android.documentsui",
+    "com.amazon.kindle.otter.oobe",
+    "com.amazon.redstone",
+    "com.amazon.dcp",
+    "com.amazon.identity.auth.device.authorization"
+  ],
+  "keyboard_package": "com.amazon.redstone",
+  "ota_packages": [
+    "com.amazon.device.software.ota",
+    "com.amazon.device.software.ota.override",
+    "com.amazon.kindle.otter.oobe.forced.ota",
+    "com.amazon.settings.systemupdates"
+  ],
+  "ota_dns_hosts": [
+    "softwareupdates.amazon.com",
+    "updates.amazon.com",
+    "d1s31zyz7dcc2d.cloudfront.net",
+    "prod.ota-cloudfront.net",
+    "d2jmp5j6kma5v6.cloudfront.net",
+    "amzdigital-a.akamaihd.net"
+  ],
+  "profiles": {
+    "safe": [
+      {"pkg": "com.amazon.dee.app", "name": "Alexa"},
+      {"pkg": "com.amazon.dee.alexaonandroidos", "name": "Alexa service"},
+      {"pkg": "com.amazon.tablet.voiceassistant", "name": "Alexa voice"},
+      {"pkg": "com.amazon.avod", "name": "Prime Video"},
+      {"pkg": "com.amazon.imdb.tv.mobile.app", "name": "Freevee"},
+      {"pkg": "com.amazon.mp3", "name": "Amazon Music"},
+      {"pkg": "com.amazon.photos", "name": "Amazon Photos"},
+      {"pkg": "com.audible.application.kindle", "name": "Audible"},
+      {"pkg": "com.amazon.sneakpeek", "name": "Sneak Peek ads"},
+      {"pkg": "com.amazon.tablet.generative.wallpaper", "name": "AI wallpaper"},
+      {"pkg": "com.amazon.tahoe", "name": "Amazon Kids+"},
+      {"pkg": "com.amazon.cloud9.kids", "name": "Kids browser"},
+      {"pkg": "com.amazon.comms.kids", "name": "Kids calling"},
+      {"pkg": "com.amazon.windowshop", "name": "Amazon Shopping"},
+      {"pkg": "com.amazon.weather", "name": "Weather"},
+      {"pkg": "com.kingsoft.office.amz", "name": "WPS Office"},
+      {"pkg": "com.android.music", "name": "Music"},
+      {"pkg": "com.amazon.wirelessmetrics.service", "name": "Wi-Fi metrics"},
+      {"pkg": "com.goodreads.kindle", "name": "Goodreads"},
+      {"pkg": "com.amazon.kindle.kso", "name": "Lock-screen ads", "protected_8338": true},
+      {"pkg": "com.amazon.client.metrics", "name": "Client metrics", "protected_8338": true},
+      {"pkg": "com.amazon.device.metrics", "name": "Device metrics", "protected_8338": true},
+      {"pkg": "com.amazon.device.crashmanager", "name": "Crash manager", "protected_8338": true},
+      {"pkg": "com.amazon.device.logmanager", "name": "Log manager", "protected_8338": true}
+    ],
+    "recommended": [
+      {"pkg": "com.amazon.kindle", "name": "Kindle"},
+      {"pkg": "com.amazon.iris", "name": "News"},
+      {"pkg": "com.amazon.spiderpork", "name": "Luna / Discover"},
+      {"pkg": "com.android.email", "name": "Email"},
+      {"pkg": "com.amazon.kindle.personal_video", "name": "My Videos"},
+      {"pkg": "com.amazon.kindle.unifiedSearch", "name": "Amazon search"},
+      {"pkg": "com.amazon.kindle.starsight", "name": "Home recommendations"},
+      {"pkg": "com.amazon.firespotlight", "name": "Home spotlight"},
+      {"pkg": "com.amazon.ods.kindleconnect", "name": "Mayday"},
+      {"pkg": "com.amazon.kor.demo", "name": "Retail demo"},
+      {"pkg": "com.amazon.geo.client.maps", "name": "Maps"},
+      {"pkg": "com.amazon.zico", "name": "Documents"},
+      {"pkg": "com.amazon.photos.importer", "name": "Photos importer"},
+      {"pkg": "com.here.odnp.service", "name": "HERE positioning"}
+    ],
+    "aggressive": [
+      {"pkg": "com.amazon.venezia", "name": "Amazon Appstore"},
+      {"pkg": "com.amazon.cloud9", "name": "Silk"},
+      {"pkg": "com.amazon.cloud9.contentservice", "name": "Silk content"},
+      {"pkg": "com.amazon.device.backup", "name": "Cloud backup"},
+      {"pkg": "com.amazon.fireos.cirruscloud", "name": "Cirrus cloud"},
+      {"pkg": "com.amazon.sync.provider.ipc", "name": "Sync provider"},
+      {"pkg": "com.amazon.wifilocker", "name": "Wi-Fi locker"},
+      {"pkg": "com.amazon.hybridadidservice", "name": "Ad ID"},
+      {"pkg": "com.amazon.imp", "name": "In-app purchasing"},
+      {"pkg": "com.amazon.hourglass", "name": "Parental time limits"},
+      {"pkg": "com.amazon.dp.logger", "name": "DP logger"},
+      {"pkg": "com.amazon.logan", "name": "Logan"},
+      {"pkg": "com.amazon.legalsettings", "name": "Legal notices"},
+      {"pkg": "com.ivona.tts.oem", "name": "Ivona TTS"},
+      {"pkg": "com.ivona.orchestrator", "name": "Ivona orchestrator"},
+      {"pkg": "com.amazon.parentalcontrols", "name": "Parental controls", "protected_8338": true},
+      {"pkg": "com.amazon.csapp", "name": "Help", "protected_8338": true},
+      {"pkg": "com.amazon.device.messaging", "name": "ADM", "protected_8338": true},
+      {"pkg": "com.amazon.tcomm", "name": "Tcomm", "protected_8338": true}
+    ]
+  }
+}

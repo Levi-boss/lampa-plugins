@@ -1,0 +1,18 @@
+Kids Lampa (experimental)
+=========================
+
+This folder vendors:
+
+1. Lampa source from https://github.com/lampac-nextgen/lampa-source
+   (fork of https://github.com/yumata/lampa-source), GPL-2.0.
+   See vendor/lampa-source/LICENSE and vendor/UPSTREAM.txt.
+
+2. Lampac NextGen Online/plugin.js from https://github.com/lampac-nextgen/lampac
+   (the file served as /online.js), AGPL-3.0.
+   See vendor/lampac/LICENSE. The kids client ports requestParams/account/autoPick
+   ideas from that plugin; the live server was not available for verification.
+
+The kids web UI, Android wrappers, and launcher are original code for this
+experimental branch. Combined distribution of the vendored Lampa tree remains
+under GPL-2.0. Combined distribution of the vendored Lampac plugin remains
+under AGPL-3.0.

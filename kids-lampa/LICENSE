@@ -1,0 +1,7 @@
+This experimental kids-lampa tree vendors GPL-2.0 Lampa source.
+See vendor/lampa-source/LICENSE for the GNU General Public License v2.
+
+Lampac plugin.js is AGPL-3.0; see vendor/lampac/LICENSE.
+
+Original kids UI / Android code in this folder is provided under GPL-2.0
+so it can be combined with the vendored Lampa sources.

@@ -1,0 +1,6 @@
+platform-tools/
+platform-tools.zip
+logs/
+backups/
+__pycache__/
+*.pyc

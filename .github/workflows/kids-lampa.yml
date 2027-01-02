@@ -1,0 +1,65 @@
+name: kids-lampa
+
+on:
+  push:
+    branches:
+      - experimental/kids-fire7
+    paths:
+      - "kids-lampa/**"
+      - ".github/workflows/kids-lampa.yml"
+  pull_request:
+    paths:
+      - "kids-lampa/**"
+      - ".github/workflows/kids-lampa.yml"
+  workflow_dispatch:
+
+jobs:
+  web-and-apk:
+    if: github.ref == 'refs/heads/experimental/kids-fire7' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kids-lampa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK packages
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          SM=""
+          for c in "$SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK/cmdline-tools/16.0/bin/sdkmanager" "$SDK/tools/bin/sdkmanager"; do
+            if [ -x "$c" ]; then SM="$c"; break; fi
+          done
+          if [ -z "$SM" ]; then
+            SM="$(find "$SDK" -name sdkmanager -type f | head -n 1)"
+          fi
+          test -n "$SM"
+          yes | "$SM" --licenses >/dev/null || true
+          "$SM" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+      - name: Setup tool tests
+        run: python3 -m unittest discover -s setup-tool/tests -v
+      - name: Build web
+        run: |
+          chmod +x scripts/build-web.sh
+          cp web/config.example.json web/config.json
+          ./scripts/build-web.sh
+      - name: Assemble debug APKs
+        working-directory: kids-lampa/android
+        run: |
+          chmod +x gradlew || true
+          if [ -f gradlew ]; then
+            ./gradlew :kids-app:assembleDebug :kids-launcher:assembleDebug --no-daemon
+          else
+            gradle :kids-app:assembleDebug :kids-launcher:assembleDebug --no-daemon
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kids-lampa-debug-apks
+          path: |
+            kids-lampa/android/kids-app/build/outputs/apk/debug/*.apk
+            kids-lampa/android/kids-launcher/build/outputs/apk/debug/*.apk
+            kids-lampa/web/dist/**

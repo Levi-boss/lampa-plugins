@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Мультики</title>
+  <link rel="stylesheet" href="css/kids.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div class="brand">Мультики</div>
+      <div class="status" id="status"></div>
+    </header>
+    <main id="home" class="home"></main>
+    <section id="card" class="card hidden" aria-hidden="true">
+      <button type="button" class="card-back" id="card-back">Назад</button>
+      <img id="card-poster" class="card-poster" alt="">
+      <h1 id="card-title" class="card-title"></h1>
+      <p id="card-hint" class="card-hint">Натисни ще раз, щоб дивитися</p>
+    </section>
+    <section id="player" class="player hidden" aria-hidden="true">
+      <video id="video" playsinline webkit-playsinline></video>
+      <button type="button" class="player-back" id="player-back">Назад</button>
+      <div id="player-wait" class="player-wait hidden">Зачекай…</div>
+    </section>
+    <section id="pin" class="pin hidden" aria-hidden="true">
+      <div class="pin-box">
+        <div class="pin-title">PIN дорослого</div>
+        <div class="pin-dots" id="pin-dots"></div>
+        <div class="pin-pad" id="pin-pad"></div>
+        <button type="button" class="pin-cancel" id="pin-cancel">Скасувати</button>
+      </div>
+    </section>
+    <section id="adult" class="adult hidden" aria-hidden="true">
+      <div class="adult-box">
+        <div class="adult-title">Для дорослого</div>
+        <button type="button" id="adult-reload">Оновити налаштування</button>
+        <button type="button" id="adult-log">Надіслати лог</button>
+        <button type="button" id="adult-unlock">Вийти з дитячого режиму</button>
+        <button type="button" id="adult-close">Повернутися до мультиків</button>
+      </div>
+    </section>
+    <div id="exit-hotspot" class="exit-hotspot" title=""></div>
+  </div>
+  <script src="js/storage.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/diag.js"></script>
+  <script src="js/tmdb.js"></script>
+  <script src="js/lampac.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

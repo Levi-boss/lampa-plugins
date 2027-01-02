@@ -1,0 +1,8 @@
+lampa-source: https://github.com/lampac-nextgen/lampa-source
+commit: 9c2c1730cf4f53d9163b1cccbceed4e8c27e04d1
+date: 2026-12-02 13:10:55 +0200
+parent: yumata/lampa-source (GPL-2.0)
+
+lampac Online/plugin.js (served as /online.js): https://github.com/lampac-nextgen/lampac
+commit: fcdc5a7094b4b249be8ca796e764a99d2dbc9b54
+license: AGPL-3.0
