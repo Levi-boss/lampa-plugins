@@ -1,5 +1,5 @@
 /**
- * uk-pack v1.11.0 — всі UK-плагіни в одному файлі
+ * uk-pack v1.12.0 — всі UK-плагіни в одному файлі
  *
  * Модулі: Diag, Fallback, Control, Badge, Backup, Continue,
  * Rating, Trailer, Speed, Remote.
@@ -7,17 +7,13 @@
  * (пункт також є в головному меню). Зміна галочки діє після
  * перезапуску Lampa. Налаштування самих модулів лишаються
  * у своїх розділах, як раніше.
- *
- * картки каналів, EPG, типовий плейлист ua.m3u.
- * і має власний запасний плеєр на hls.js.
- * заповнення обраного: Прямий, Перший, 5 канал.
  */
 (function () {
   'use strict';
   if (window.plugin_uk_pack_ready) return;
   window.plugin_uk_pack_ready = true;
 
-  var VERSION = '1.11.0';
+  var VERSION = '1.12.0';
   var MODULES = [
     { key: 'diag', setting: 'uk_pack_diag', label: 'UK Diag — лог помилок' },
     { key: 'fallback', setting: 'uk_pack_fallback', label: 'UK Fallback — опис українською' },
